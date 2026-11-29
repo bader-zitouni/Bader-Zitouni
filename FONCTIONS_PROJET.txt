@@ -1,0 +1,394 @@
+INVENTAIRE COMPLET DES FONCTIONS PYTHON DU PROJET (backend/app)
+Généré pour permettre de comprendre, ligne par ligne, à quoi sert chaque fonction du backend.
+================================================================================
+
+================================================================================
+FICHIER : backend\app\models.py
+================================================================================
+Rôle : Définit les modèles SQLAlchemy (tables de la base de données) de l'application.
+
+Classe ActivitySource
+- (pas de méthode explicite définie — classe déclarative SQLAlchemy avec seulement des colonnes)
+
+Classe User
+- (pas de méthode explicite définie — classe déclarative SQLAlchemy avec seulement des colonnes)
+
+Classe Team
+- (pas de méthode explicite définie — classe déclarative SQLAlchemy avec seulement des colonnes)
+
+Classe Employee
+- (pas de méthode explicite définie — classe déclarative SQLAlchemy avec seulement des colonnes)
+
+Classe ManualTask
+- (pas de méthode explicite définie — classe déclarative SQLAlchemy avec seulement des colonnes)
+
+Classe DayComment
+- (pas de méthode explicite définie — classe déclarative SQLAlchemy avec seulement des colonnes)
+
+================================================================================
+FICHIER : backend\app\services\auth_service.py
+================================================================================
+Rôle : Gère la création/vérification des tokens JWT et la synchronisation de l'utilisateur en base.
+
+- create_token(email, name, avatar_url, role="manager") — Crée un jeton JWT signé valable 7 jours contenant l'identité de l'utilisateur.
+- decode_token(token) — Décode et vérifie un jeton JWT, renvoie None s'il est invalide ou expiré.
+- get_current_user(authorization) — Extrait l'utilisateur courant à partir de l'en-tête HTTP "Authorization: Bearer ...".
+- upsert_user(email, name, avatar_url) — Crée l'utilisateur en base s'il n'existe pas, sinon met à jour son nom et son avatar.
+
+================================================================================
+FICHIER : backend\app\routers\auth.py
+================================================================================
+Rôle : Expose les routes d'authentification (connexion manager, utilisateur courant).
+
+Classe LoginBody
+- (pas de méthode — modèle Pydantic représentant le corps de la requête de connexion)
+
+- login(body) — Vérifie que l'email fourni est bien celui du manager autorisé, puis renvoie un token JWT et les infos utilisateur.
+- me(authorization) — Renvoie l'utilisateur actuellement connecté à partir du token JWT envoyé dans l'en-tête.
+
+================================================================================
+FICHIER : backend\app\services\csv_loader.py
+================================================================================
+Rôle : Charge et met en cache les fichiers CSV (Jira, Outlook, GitLab) utilisés comme source de données.
+
+- _load_jira() — Lit jira_enterprise.csv et comble les dates de fin manquantes pour éviter que les vieux tickets ne gonflent la charge indéfiniment.
+- _load_outlook() — Lit outlook_enterprise.csv et convertit les colonnes de dates/heures en vrais objets datetime.
+- _load_gitlab() — Lit gitlab_enterprise.csv et déduit la date et le nom d'utilisateur à partir de l'email de l'auteur.
+- get_jira() — Retourne les données Jira en cache (mémorisées pour éviter de relire le fichier à chaque appel).
+- get_outlook() — Retourne les données Outlook en cache.
+- get_gitlab() — Retourne les données GitLab en cache.
+- all_employees() — Retourne la liste triée de tous les employés connus (assignés Jira + auteurs GitLab).
+
+================================================================================
+FICHIER : backend\app\routers\calendar.py
+================================================================================
+Rôle : Expose les routes du calendrier d'activités d'un employé (agrégation Jira/GitLab/Outlook par jour).
+
+- _month_bounds(month) — Calcule le premier et le dernier jour d'un mois donné au format "YYYY-MM".
+- _to_iso(stamp) — Convertit un horodatage "YYYY-MM-DD HH:MM" en format ISO complet.
+- get_calendar(member, month, source) — Construit la liste des événements du mois pour un employé, avec résumé par source, à partir des CSV synchronisés.
+- get_members() — Retourne la liste des employés disponibles pour le sélecteur du calendrier, lue depuis employees.csv.
+
+================================================================================
+FICHIER : backend\app\services\ai_calendar.py
+================================================================================
+Rôle : Génère (via Ollama) les rapports de charge journaliers/mensuels et construit une timeline déterministe de la journée.
+
+- _build_daily_report_prompt(prediction) — Construit le texte du prompt envoyé à Ollama pour produire le rapport journalier, à partir de la prédiction ML.
+- stream_daily_report(prediction) — Diffuse en streaming (token par token) le rapport de charge journalier généré par Ollama.
+- _build_monthly_prompt(member, month, events) — Agrège les événements du mois et construit le texte du prompt d'analyse mensuelle.
+- stream_analysis(member, month, events) — Diffuse en streaming l'analyse mensuelle de charge générée par Ollama.
+- _to_min(iso) — Convertit un horodatage ISO en nombre de minutes depuis minuit.
+- _fmt_min(m) — Formate un nombre de minutes en heure au format "HH:MM".
+- _fmt_dur(m) — Formate une durée en minutes en texte lisible ("1h30min").
+- _predicted_activity_for_block(start_min, end_min, next_event, prev_event, events) — Devine, sans IA, l'activité probable pendant un créneau sans trace, selon l'heure et les événements voisins.
+- _split_predicted_gap(start_min, end_min, next_event, prev_event, events) — Découpe un trou temporel en sous-blocs (heures pleines, pause déjeuner) et génère une ligne de timeline prédite pour chacun.
+- _infer_timeline(events) — Construit la timeline complète et déterministe de la journée en combinant événements réels et blocs prédits.
+    - _short(text, limit=68) (fonction imbriquée) — Tronque un texte à une longueur donnée en ajoutant "…" si nécessaire.
+    - _event_label(e) (fonction imbriquée) — Construit le libellé affiché d'un événement réel (type, titre, projet).
+- stream_day_analysis(date, events) — Point d'entrée principal : diffuse la timeline déterministe puis une phrase de synthèse générée par Ollama.
+
+================================================================================
+FICHIER : backend\app\routers\comments.py
+================================================================================
+Rôle : Expose les routes CRUD pour les notes manager laissées sur la journée d'un employé.
+
+- _require_auth(authorization) — Vérifie qu'un JWT valide est fourni, sinon lève une erreur 401.
+- _comment_to_dict(c) — Convertit un objet DayComment en dictionnaire prêt pour une réponse JSON.
+
+Classe CommentCreate
+- (pas de méthode — modèle Pydantic représentant le corps de la requête de création de note)
+
+- list_comments(employee_username, date, authorization) — Liste les notes manager d'un employé pour une date donnée.
+- create_comment(body, authorization) — Crée une nouvelle note manager pour un employé existant à une date donnée.
+- delete_comment(comment_id, authorization) — Supprime une note manager par son identifiant.
+
+================================================================================
+FICHIER : backend\app\routers\health.py
+================================================================================
+Rôle : Fournit un endpoint de vérification de disponibilité de l'API.
+
+- health_check() — Renvoie simplement {"status": "ok"} pour indiquer que l'API fonctionne.
+
+================================================================================
+FICHIER : backend\app\routers\indicators.py
+================================================================================
+Rôle : Fournit un endpoint provisoire (mock) d'indicateurs de charge.
+
+- indicators_summary() — Renvoie des indicateurs de charge factices (valeurs fixes) en attendant le calcul réel.
+
+================================================================================
+FICHIER : backend\app\services\day_timeline.py
+================================================================================
+Rôle : Construit la timeline JSON structurée d'une journée (activités réelles + créneaux prédits) pour l'interface calendrier IA.
+
+- _to_min(iso) — Convertit un horodatage ISO en nombre de minutes depuis minuit.
+- _fmt_time(m) — Formate un nombre de minutes en heure "HH:MM".
+- _fmt_duration(total_min) — Formate une durée en minutes en texte lisible ("1h 30min").
+- _parse_jira_event(e) — Extrait la clé de ticket, le résumé et l'action depuis le titre brut d'un événement Jira, via une expression régulière.
+- _gap_ctx(evt) — Extrait les informations utiles (source, titre, badge, clé, résumé) d'un événement pour les règles de prédiction.
+- _predict_gap_label(start_min, end_min, next_evt, prev_evt) — Moteur de règles heuristiques qui devine ce que l'employé faisait probablement pendant un créneau sans trace.
+- build_day_timeline(date, events) — Point d'entrée principal : construit la timeline JSON complète de la journée en combinant événements réels et créneaux prédits.
+
+================================================================================
+FICHIER : backend\app\services\csv_sync.py
+================================================================================
+Rôle : Synchronise les données externes (GitLab, Jira, Outlook) vers les fichiers CSV et vers la base de données.
+
+- _infer_meeting_type(subject) — Devine le type de réunion (Standup, Retro, etc.) à partir de mots-clés présents dans le sujet.
+- _existing_values(path, column) — Lit un CSV existant et retourne l'ensemble des valeurs déjà présentes dans une colonne (pour éviter les doublons).
+- _append_rows(path, columns, rows) — Ajoute de nouvelles lignes à la fin d'un fichier CSV, en écrivant l'en-tête si besoin.
+- _load_identity_aliases() — Charge depuis la variable d'environnement IDENTITY_ALIASES la correspondance email → nom d'utilisateur canonique.
+- _resolve_username(email, fallback_name="") — Convertit un email en nom d'utilisateur canonique, via les alias ou par défaut la partie avant le "@".
+- _username_from_email(email) — Raccourci de _resolve_username sans nom de secours (cas GitLab).
+- sync_gitlab_to_csv() — Récupère tous les commits GitLab via l'API et les ajoute (sans doublons) à gitlab_enterprise.csv, en enregistrant aussi les nouveaux auteurs comme employés.
+- _date_only(iso_ts) — Ne garde que la partie date (YYYY-MM-DD) d'un horodatage ISO.
+- sync_jira_to_csv() — Récupère tous les tickets Jira via l'API et met à jour jira_enterprise.csv (insertion des nouveaux, mise à jour des modifiés).
+- _fmt_dt(graph_dt) — Reformate une date renvoyée par Microsoft Graph vers le format utilisé dans le CSV Outlook.
+- _parse_graph_dt(graph_dt) — Parse une date Microsoft Graph (précision de seconde variable) en objet datetime Python.
+- sync_outlook_to_csv() — Récupère les événements du calendrier Outlook via Microsoft Graph et met à jour outlook_enterprise.csv.
+    - _register(username, display_name) (fonction imbriquée) — Enregistre un organisateur/participant inconnu comme nouvel employé.
+- sync_employees_to_db() — Recopie employees.csv (source de vérité) vers les tables employees/teams de la base de données.
+
+================================================================================
+FICHIER : backend\app\routers\tasks_manual.py
+================================================================================
+Rôle : Expose les routes CRUD pour les tâches manuelles assignées par le manager à un employé.
+
+Classe TaskCreate
+- (pas de méthode — modèle Pydantic représentant le corps de la requête de création de tâche)
+
+Classe TaskUpdate
+- (pas de méthode — modèle Pydantic représentant le corps de la requête de mise à jour de tâche)
+
+- _require_auth(authorization) — Vérifie qu'un JWT valide est fourni, sinon lève une erreur 401.
+- _task_to_dict(task) — Convertit un objet ManualTask en dictionnaire prêt pour une réponse JSON.
+- list_tasks(employee_username, status, authorization) — Liste les tâches manuelles, filtrables par employé et/ou statut.
+- create_task(body, authorization) — Crée une nouvelle tâche assignée à un employé existant, avec le statut initial "todo".
+- update_task(task_id, body, authorization) — Met à jour partiellement une tâche existante (seuls les champs fournis sont modifiés).
+- delete_task(task_id, authorization) — Supprime définitivement une tâche manuelle.
+
+================================================================================
+FICHIER : backend\app\services\employee_events.py
+================================================================================
+Rôle : Assemble, pour un employé et une période donnés, la liste des événements (réunions, commits, tâches) formatée pour la timeline.
+
+- _fmt_start(d, minute) — Formate une date et une minute-du-jour en chaîne "YYYY-MM-DD HH:MM".
+- _spread_minutes(n, start=WORK_START, end=WORK_END) — Répartit n événements de manière régulière sur la journée de travail.
+- load_events_for_day(employee, target_date) — Assemble la timeline complète (réunions + commits + tâches Jira actives) d'un employé pour un jour donné.
+    - _involved(row) (fonction imbriquée) — Vérifie si l'employé est organisateur ou participant d'une réunion.
+- load_events_for_range(employee, start_date, end_date) — Concatène load_events_for_day sur une plage de dates (bornes incluses).
+
+================================================================================
+FICHIER : backend\app\services\hr_chat.py
+================================================================================
+Rôle : Implémente le chatbot RH "ARIA" (RAG simplifié + streaming Ollama) répondant aux questions du manager sur la charge des employés.
+
+- _get_model() — Choisit le modèle Ollama à utiliser (llama3.2:3b si disponible, sinon llama3.2:1b).
+- _is_casual(question) — Détecte si la question est une salutation ou une conversation légère ne nécessitant pas de données.
+- _detect_intent(question) — Classifie l'intention de la question (équipe, comparaison, alerte burnout, top, faible activité, vue globale) par mots-clés.
+- _load_month_stats(month) — Charge et agrège les CSV pour calculer, par employé, le score de charge, le niveau d'alerte et le taux de présence du mois.
+- _row_line(r, rank=None) — Formate la ligne de statistiques d'un employé pour l'insérer dans le contexte du prompt.
+- _team_block(team_rows, team, work_days) — Construit le bloc de texte résumant une équipe (score moyen, alertes, membres).
+- _build_context(question, month) — Cœur du RAG : sélectionne et formate les données pertinentes selon l'intention détectée.
+- stream_hr_chat(question, month, history) — Point d'entrée principal : construit le prompt (historique + contexte si nécessaire) et diffuse la réponse d'Ollama en streaming.
+
+================================================================================
+FICHIER : backend\app\routers\ai_calendar.py
+================================================================================
+Rôle : Expose les routes IA (analyse de charge, timeline, prédiction ML, chatbot RH) combinant les services ai_calendar/day_timeline/workload/hr_chat.
+
+Classe AnalyzeRequest
+- (pas de méthode — modèle Pydantic du corps de requête pour l'analyse mensuelle)
+
+Classe DayRequest
+- (pas de méthode — modèle Pydantic du corps de requête pour l'analyse d'une journée)
+
+- post_analyze(req) — Diffuse une analyse mensuelle de charge générée par Ollama à partir des événements fournis.
+- post_day(req) — Diffuse une narration IA heure par heure pour une journée donnée.
+- post_day_timeline(req) — Construit et renvoie la timeline structurée JSON (activités + créneaux vides) sans appeler Ollama.
+
+Classe DailyReportRequest
+- (pas de méthode — modèle Pydantic du corps de requête pour le rapport journalier ML)
+
+- post_predict(req) — Prédit le niveau de charge d'un employé pour un jour donné via le modèle ML.
+- post_daily_report_stream(req) — Combine la prédiction ML et génère un rapport manager en langage naturel diffusé via Ollama.
+- get_csv_overview(month) — Calcule un aperçu de charge pour toute l'équipe sur un mois, directement depuis les CSV.
+- get_csv_comparison(member, month1, month2) — Compare la charge d'un employé entre deux mois.
+    - _stats(month) (fonction imbriquée) — Calcule les statistiques d'activité d'un employé pour un mois donné.
+    - _in_outlook(row) (fonction imbriquée, dans _stats) — Vérifie si l'employé apparaît comme organisateur ou participant d'une réunion Outlook.
+- get_employees(team) — Liste les employés depuis employees.csv, filtrable par équipe.
+- get_teams() — Retourne la liste des équipes distinctes présentes dans employees.csv.
+- get_team_day(target_date, team) — Prédit la charge ML de tous les employés (ou d'une équipe) pour une journée donnée.
+- get_employee_calendar(employee, target_date) — Reconstruit le planning horaire d'un employé pour un jour donné, destiné aux RH.
+- get_employee_calendar_stream(employee, target_date) — Diffuse une timeline complète et un résumé IA pour la journée d'un employé.
+
+Classe ChatMessage
+- (pas de méthode — modèle Pydantic représentant un message d'historique de conversation)
+
+Classe ChatRequest
+- (pas de méthode — modèle Pydantic du corps de requête du chat RH)
+
+- post_hr_chat(req) — Reçoit une question du manager, détecte l'intention, construit le contexte et diffuse la réponse du chatbot RH via Ollama.
+
+================================================================================
+FICHIER : backend\app\services\workload.py
+================================================================================
+Rôle : Calcule les indicateurs de charge (features) d'un employé et applique le modèle ML entraîné pour prédire son niveau de charge.
+
+- _load_model() — Charge (et met en cache) le modèle ML de prédiction de charge depuis workload_model.pkl.
+- compute_features(employee, target_date) — Calcule les 14 indicateurs (features) à partir des traces Jira/GitLab/Outlook d'un employé pour une date donnée.
+    - _in_meeting(row) (fonction imbriquée) — Vérifie si l'employé est organisateur ou participant d'une réunion.
+- predict_workload(employee, target_date) — Prédit le niveau de charge (Overloaded/High/Normal/Low) d'un employé pour un jour donné en appliquant le modèle ML.
+- predict_team_day(target_date, team=None) — Applique predict_workload à tous les employés (ou une équipe filtrée) pour une date donnée.
+
+================================================================================
+FICHIER : backend\app\services\gitlab_client.py
+================================================================================
+Rôle : Client HTTP pour interroger l'API REST GitLab (commits, issues, merge requests).
+
+Classe GitLabConfig
+- (pas de méthode — dataclass de configuration : URL, token, projet par défaut)
+
+- load_gitlab_config() — Construit la configuration GitLab depuis les variables d'environnement.
+- encode_project_ref(project_ref) — Encode l'identifiant de projet pour l'URL de l'API (id numérique, chemin, ou URL complète).
+
+Classe GitLabClient
+- __init__(self, config=None) — Initialise le client avec une configuration explicite ou celle de l'environnement.
+- _api(self, path) — Construit l'URL complète d'un endpoint de l'API v4.
+- _get(self, url, params=None) — Effectue une requête GET authentifiée et retourne le JSON de la réponse.
+- _get_with_headers(self, url, params=None) — Comme _get mais renvoie aussi les en-têtes de réponse (nécessaire pour la pagination).
+- get_project(self, project_ref) — Récupère les métadonnées d'un projet GitLab (nom, id, visibilité...).
+- list_commits(self, project_ref, since=None, until=None, ref_name=None, per_page=100) — Récupère une seule page de commits.
+- list_all_commits(self, project_ref, since=None, until=None, ref_name=None, max_pages=100) — Récupère TOUS les commits en suivant la pagination GitLab complète.
+- list_issues(self, project_ref, state="all", updated_after=None, updated_before=None) — Récupère les issues GitLab d'un projet.
+- list_merge_requests(self, project_ref, state="all", updated_after=None, updated_before=None) — Récupère les merge requests GitLab d'un projet.
+
+================================================================================
+FICHIER : backend\app\services\jira_client.py
+================================================================================
+Rôle : Client HTTP pour interroger l'API REST Jira Cloud (tickets, historique de statut).
+
+Classe JiraConfig
+- (pas de méthode — dataclass de configuration : URL, email, token, projet)
+
+- load_jira_config() — Construit la configuration Jira depuis les variables d'environnement.
+
+Classe JiraClient
+- __init__(self, config=None) — Initialise le client avec une configuration explicite ou celle de l'environnement.
+- get_detailed_traces(self) — Récupère l'historique détaillé (changelog) des issues modifiées sur les 7 derniers jours (une ligne par événement).
+- get_issue_snapshots(self) — Récupère chaque issue du projet configuré sous forme d'une ligne par ticket (statut, priorité, assigné, dates) pour alimenter le CSV.
+- (script en bas de fichier, exécuté seulement si le fichier est lancé directement) — Teste la connexion Jira et exporte un extrait des traces en JSON.
+
+NOTE IMPORTANTE : backend\app\routers\traces.py appelle jira_client.search_issues() et
+jira_client.search_issues_with_activity(), ainsi que outlook_client.list_events(), mais ces
+méthodes n'existent PAS dans les fichiers jira_client.py / outlook_client.py actuels (seules
+get_detailed_traces et get_issue_snapshots existent côté Jira ; get_detailed_traces,
+get_calendar_events_raw et _get_me existent côté Outlook). Ces chemins de code planteraient donc
+à l'exécution s'ils étaient appelés — à corriger si vous les utilisez.
+
+================================================================================
+FICHIER : backend\app\routers\hr_analytics.py
+================================================================================
+Rôle : Expose les routes d'analyse RH (tableau de bord équipe, heatmap d'activité, alertes de charge).
+
+- _work_days(year, month) — Compte le nombre de jours ouvrés (lundi-vendredi) d'un mois donné.
+- _month_emp_stats(year, month) — Agrège, pour un mois donné, les compteurs d'activité par employé (Jira, GitLab, Outlook).
+- _score(gl, ji, ou) — Calcule un score de productivité pondéré (0-100) à partir des volumes GitLab/Jira/Outlook.
+- _alert_level(avg_min) — Détermine le niveau d'alerte de charge (overloaded/high/normal/low) selon les minutes moyennes par jour.
+- _load_employees(team_filter=None) — Charge la liste des employés depuis employees.csv, avec filtre optionnel par équipe.
+- get_team_dashboard(month) — Construit le tableau de bord par équipe (score moyen, tendance, top performer, compteurs de surcharge).
+    - _build(emp_list, ji, gl, ou, om, od, wd) (fonction imbriquée) — Construit la liste des lignes employé (score, charge, alerte) pour une période donnée.
+- get_heatmap(year, team=None) — Compte le nombre d'activités par jour sur une année, pour alimenter la heatmap RH.
+- _all_months_emp_stats() — Agrège les statistiques par employé sur tous les mois présents dans les CSV (variante sans filtre de mois).
+- _build_alerts(employees, c_ji, c_gl, c_ou, c_om, c_od, wdays, p_ji, p_gl, p_ou) — Génère la liste des alertes RH (surcharge réunions, inactivité dev, réunionite, chute d'activité, déséquilibre dev/réunions).
+- get_hr_alerts(month, period="month") — Retourne les alertes RH triées par sévérité, sur un mois comparé au précédent ou agrégées sur toute la période.
+
+================================================================================
+FICHIER : backend\app\services\outlook_client.py
+================================================================================
+Rôle : Client HTTP pour interroger l'API Microsoft Graph (calendrier Outlook).
+
+Classe OutlookConfig
+- (pas de méthode — dataclass de configuration : token, identifiants app-only)
+
+- load_outlook_config() — Construit la configuration Outlook depuis les variables d'environnement.
+
+Classe OutlookClient
+- __init__(self, config=None) — Initialise le client avec une configuration explicite ou celle de l'environnement.
+- _app_only_configured(self) — Indique si l'authentification app-only (client credentials) est disponible.
+- _acquire_app_only_token(self) — Obtient un token d'accès app-only via MSAL (Azure AD), sans intervention manuelle.
+- get_detailed_traces(self) — Récupère les réunions des 180 derniers jours pour un utilisateur fictif, sans les participants (script de test).
+- _get_me(self, access_token) — Appelle l'API Graph "/me" pour résoudre l'identité réelle (email, nom) du token délégué.
+- get_calendar_events_raw(self, days_back=None) — Récupère les événements bruts complets du calendrier (organisateur, participants, dates, lieu) pour alimenter le CSV.
+- (script en bas de fichier, exécuté seulement si le fichier est lancé directement) — Teste le token Outlook et exporte un extrait des traces en JSON.
+
+================================================================================
+FICHIER : backend\app\services\scheduler.py
+================================================================================
+Rôle : Gère la tâche planifiée (APScheduler) qui synchronise périodiquement les données GitLab/Jira/Outlook.
+
+- _run_ingest_job() — Tâche planifiée exécutée périodiquement : lance l'ingestion complète et journalise le résultat, sans jamais faire planter le scheduler.
+- start_scheduler() — Démarre au lancement de l'application le job périodique qui garde les données GitLab/Jira/Outlook à jour automatiquement.
+- stop_scheduler() — Arrête proprement le scheduler en arrière-plan (utilisé à l'extinction de l'application).
+
+================================================================================
+FICHIER : backend\app\services\ingest_runner.py
+================================================================================
+Rôle : Orchestre le cycle complet de synchronisation (Jira, Outlook, GitLab, employés) et enregistre la fraîcheur de chaque source.
+
+- get_or_create_source(db, name) — Retourne (ou crée) la ligne de suivi d'une source de synchronisation en base.
+- _stamp_sync_result(source_name, result) — Enregistre la fraîcheur et le statut (ok/erreur) d'une synchronisation, pour le badge "Live" de l'UI.
+- run_full_ingest(*, project=None, since=None, until=None) — Récupère les données fraîches de Jira, Outlook et GitLab vers les CSV, puis resynchronise les employés en base.
+- get_sync_statuses() — Renvoie un instantané de la fraîcheur par source, pour l'indicateur live/périmé du tableau de bord.
+
+================================================================================
+FICHIER : backend\app\db.py
+================================================================================
+Rôle : Configure la connexion à la base de données (SQLAlchemy) et initialise/migre le schéma au démarrage.
+
+Classe Base
+- (pas de méthode — classe de base déclarative SQLAlchemy dont héritent tous les modèles)
+
+- _database_url() — Construit l'URL de connexion à la base (SQLite par défaut, surchargeable via la variable DATABASE_URL).
+- _engine() — Crée le moteur SQLAlchemy (engine) utilisé pour toutes les sessions de l'application.
+- init_db() — Initialise le schéma de la base au démarrage : crée les tables, supprime les tables orphelines de l'ancien pipeline, applique des migrations légères et resynchronise les employés.
+- get_db() — Dépendance FastAPI fournissant une session de base de données par requête, fermée automatiquement à la fin.
+
+================================================================================
+FICHIER : backend\app\main.py
+================================================================================
+Rôle : Point d'entrée principal de l'application FastAPI : configuration, enregistrement des routes et hooks de démarrage/arrêt.
+
+- create_app() — Factory principale : configure FastAPI, le CORS, enregistre tous les routers et les hooks de cycle de vie (démarrage/arrêt).
+    - _startup() (fonction imbriquée, hook @app.on_event("startup")) — Initialise la base de données, lance un export optionnel d'historique, puis démarre le scheduler de synchronisation.
+    - _shutdown() (fonction imbriquée, hook @app.on_event("shutdown")) — Arrête proprement le scheduler de synchronisation.
+
+================================================================================
+FICHIER : backend\app\routers\traces.py
+================================================================================
+Rôle : Expose les routes brutes d'accès aux traces externes (Jira, GitLab, Outlook) et le déclenchement manuel de la synchronisation.
+
+- _to_utc_iso(dt_raw) — Normalise une date/heure brute (Jira, GitLab ou Outlook) en format ISO 8601 UTC.
+- _duration_minutes(start_iso, end_iso) — Calcule la durée en minutes entre deux horodatages ISO.
+- _matches_person(person_id, *candidate_values) — Vérifie si un identifiant personne correspond à une ou plusieurs valeurs candidates (nom, email), avec correspondance approximative.
+- _split_iso_parts(timestamp) — Scinde un horodatage ISO en date et heure séparées, pour l'affichage.
+- _jira_activity_description(action_type, issue_id, issue_summary, details) — Construit une phrase descriptive lisible pour une action Jira (création, commentaire, changement de statut...).
+- _safe_person_slug(person_id) — Convertit un identifiant personne en texte sûr pour un nom de fichier.
+- export_person_history_files(*, person_id, project=None, project_key=None, since=None, until=None, ref_name=None, max_results=50, output_dir="exports") — Génère deux fichiers JSON (traces Jira + commits GitLab) pour une personne donnée.
+- person_history(person_id, project=None, project_key=None, since=None, until=None, ref_name=None, outlook_user=None, max_results=50) — Agrège l'historique d'activité d'une personne sur les 3 sources (Jira, GitLab, Outlook) en appelant directement les clients API.
+- person_history_export_files(person_id, project=None, project_key=None, since=None, until=None, ref_name=None, max_results=100, output_dir="exports") — Endpoint qui déclenche export_person_history_files pour écrire les traces sur disque.
+- traces_config() — Expose la configuration active (URLs, présence de credentials) des 3 connecteurs, sans jamais renvoyer les secrets.
+- list_outlook_traces() — Stub renvoyant une liste vide (placeholder avant intégration Graph complète).
+- list_teams_traces() — Stub renvoyant une liste vide (placeholder Teams, non implémenté).
+- list_git_traces() — Stub renvoyant une liste vide (non utilisé, remplacé par les routes /gitlab/*).
+- jira_issues(project_key=None, jql=None, max_results=20) — Liste les tickets Jira d'un projet, avec JQL personnalisé possible.
+- gitlab_commits(project=None, since=None, until=None, ref_name=None) — Liste les commits d'un projet GitLab sur une période donnée.
+- gitlab_issues(project=None, state="all", updated_after=None, updated_before=None) — Liste les issues GitLab d'un projet, filtrables par état et date.
+- gitlab_merge_requests(project=None, state="all", updated_after=None, updated_before=None) — Liste les merge requests GitLab d'un projet, filtrables par état et date.
+- ingest_all(project=None, since=None, until=None) — Déclenche manuellement l'ingestion complète (Jira + Outlook + GitLab), en plus de la synchro automatique périodique.
+- sync_status() — Indique la date de dernière synchronisation réussie pour chaque source (Jira/GitLab/Outlook).
+
+================================================================================
+FIN DE L'INVENTAIRE
+================================================================================

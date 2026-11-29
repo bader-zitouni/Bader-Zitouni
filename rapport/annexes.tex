@@ -1,0 +1,102 @@
+\chapter{Liste complète des points d'accès de l'API}
+\par Le tableau suivant récapitule l'ensemble des endpoints exposés par le backend, tous modules
+confondus, en complément des tableaux présentés par module dans les chapitres 4 à 7.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{7.5cm}|}
+\hline
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description} \\ \hline
+POST & \texttt{/auth/login} & Authentification du manager. \\ \hline
+GET & \texttt{/auth/me} & Utilisateur courant à partir du JWT. \\ \hline
+GET & \texttt{/calendar/} & Activités d'un employé pour un mois donné. \\ \hline
+GET & \texttt{/calendar/members} & Liste des employés disponibles. \\ \hline
+POST & \texttt{/ai/analyze} & Analyse mensuelle de charge (flux). \\ \hline
+POST & \texttt{/ai/day} & Analyse narrative d'une journée (flux). \\ \hline
+POST & \texttt{/ai/day-timeline} & Timeline structurée d'une journée (JSON). \\ \hline
+POST & \texttt{/ai/daily-report/predict} & Prédiction du niveau de charge quotidien. \\ \hline
+POST & \texttt{/ai/daily-report/stream} & Rapport managérial en langage naturel (flux). \\ \hline
+GET & \texttt{/ai/daily-report/team} & Prédiction de charge pour toute une équipe. \\ \hline
+GET & \texttt{/ai/csv-overview} & Statistiques mensuelles de tous les employés actifs. \\ \hline
+GET & \texttt{/ai/csv-comparison} & Comparaison d'un employé entre deux mois. \\ \hline
+GET & \texttt{/ai/employees} & Liste des employés du référentiel. \\ \hline
+GET & \texttt{/ai/teams} & Liste des équipes. \\ \hline
+GET & \texttt{/ai/employee-calendar} & Timeline heure par heure d'un employé. \\ \hline
+GET & \texttt{/ai/employee-calendar/stream} & Timeline complétée par une synthèse générée par le
+LLM. \\ \hline
+POST & \texttt{/ai/chat} & Chat ARIA (RAG + diffusion en flux). \\ \hline
+GET & \texttt{/hr/team-dashboard} & Tableau de bord agrégé par équipe. \\ \hline
+GET & \texttt{/hr/heatmap} & Carte de chaleur d'activité annuelle. \\ \hline
+GET & \texttt{/hr/alerts} & Liste des alertes de charge détectées. \\ \hline
+GET & \texttt{/tasks/manual/} & Liste des tâches manuelles (filtrable par employé, statut). \\
+\hline
+POST & \texttt{/tasks/manual/} & Création d'une tâche manuelle. \\ \hline
+PATCH & \texttt{/tasks/manual/\{id\}} & Mise à jour partielle d'une tâche (statut, priorité, etc.).
+\\ \hline
+DELETE & \texttt{/tasks/manual/\{id\}} & Suppression d'une tâche manuelle. \\ \hline
+GET & \texttt{/comments/} & Commentaires d'un employé pour une date donnée. \\ \hline
+POST & \texttt{/comments/} & Création d'un commentaire. \\ \hline
+DELETE & \texttt{/comments/\{id\}} & Suppression d'un commentaire. \\ \hline
+GET & \texttt{/traces/config} & Configuration active des connecteurs (sans les secrets). \\ \hline
+GET & \texttt{/traces/sync-status} & Fraîcheur de synchronisation par source. \\ \hline
+POST & \texttt{/traces/ingest} & Déclenchement manuel d'un cycle de synchronisation complet. \\
+\hline
+GET & \texttt{/health/} & Vérification de disponibilité du service (\textit{health check}). \\
+\hline
+\end{tabular}
+\caption{Récapitulatif complet des endpoints de l'API}
+\end{table}
+
+\chapter{Schéma des fichiers de données}
+\par Les trois sources de données sont synchronisées sous forme de fichiers CSV, complétées par un
+référentiel des employés partagé par l'ensemble des modules.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{9cm}|}
+\hline
+\textbf{Fichier} & \textbf{Colonnes principales} \\ \hline
+\texttt{employees.csv} & \texttt{username}, \texttt{first}, \texttt{last}, \texttt{team},
+\texttt{is\_lead} \\ \hline
+\texttt{jira.csv} & \texttt{assignee}, \texttt{project}, \texttt{priority},
+\texttt{created\_date}, \texttt{started\_date}, \texttt{completed\_date} \\ \hline
+\texttt{gitlab.csv} & \texttt{username}, \texttt{project\_ref}, \texttt{date} \\ \hline
+\texttt{outlook.csv} & \texttt{organizer}, \texttt{attendees}, \texttt{start\_datetime},
+\texttt{duration\_minutes}, \texttt{meeting\_type} \\ \hline
+\end{tabular}
+\caption{Schéma simplifié des fichiers de données sources}
+\end{table}
+
+\chapter{Exemple de prompt système de l'assistant ARIA}
+\par L'extrait suivant reproduit fidèlement la structure du prompt système utilisé pour contraindre
+les réponses d'ARIA aux données réellement disponibles, dans un style naturel et en français. Ce
+prompt est identique pour toutes les requêtes envoyées au modèle de langage ; seul le message
+utilisateur qui le suit varie selon le contexte de données construit pour la question posée
+(chapitre 7).
+
+\begin{quote}
+\ttfamily\small
+Tu es ARIA, une assistante RH intelligente et humaine, intégrée dans la plateforme Workforce
+Intelligence de Vermeg (entreprise fintech internationale).\\[0.5em]
+Tu as accès aux données réelles d'activité de 200 employés : Jira (tâches), GitLab (commits),
+Outlook (réunions).\\[0.5em]
+\textbf{Ce que tu maîtrises} :\\
+-- Dev Score (0-100) : (GitLab×3 + Jira×2 + Outlook×0,5) / 6\\
+-- Niveaux de charge : Surchargé (>528 min/jour, risque burnout, action urgente) ; Charge haute
+(>360 min/jour, à surveiller de près) ; Normal (144-360 min/jour, équilibré) ; Faible (<144
+min/jour, sous-utilisation possible)\\
+-- Équipes : backend, frontend, qa, devops, data-engineering, mobile, security, data\\[0.5em]
+\textbf{Tes règles} :\\
+1. Réponds toujours en français\\
+2. N'invente aucune donnée\\
+3. Cite les chiffres précis, utilise le format markdown (titres, listes, texte en gras)\\
+4. Pour une conversation légère, réponds naturellement sans forcer de statistiques\\
+5. N'ajoute des recommandations que lorsque la question l'exige explicitement\\
+6. Varie tes formulations d'une réponse à l'autre\\
+7. Admets honnêtement ton ignorance lorsque la donnée demandée n'est pas dans le contexte fourni
+\end{quote}
+
+\par Le message utilisateur qui suit ce prompt système intègre le contexte de données entre deux
+balises explicites, par exemple \texttt{[DONNÉES RH — 2025-10]~...~[FIN DONNÉES]}, immédiatement
+suivies de la question posée par le manager, et le cas échéant d'une instruction supplémentaire
+demandant une section de recommandations en fin de réponse.

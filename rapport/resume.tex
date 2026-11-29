@@ -1,0 +1,34 @@
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+
+\par Dans les entreprises de services technologiques, le pilotage de la charge des ressources
+repose encore majoritairement sur des mécanismes déclaratifs (timesheets, reporting manuel), peu
+fiables et incapables d'anticiper les situations de surcharge ou de sous-activité. Parallèlement,
+les collaborateurs génèrent quotidiennement des traces numériques objectives à travers les outils
+qu'ils utilisent (Jira, GitLab, Outlook), sans que ces données soient exploitées de façon
+centralisée.
+
+\par Ce projet de fin d'études, réalisé au sein de \textbf{Vermeg}, propose la conception et
+l'implémentation d'un \textbf{MVP} d'assistant intelligent de pilotage de la charge basé sur ces
+traces numériques. La solution collecte automatiquement l'activité des collaborateurs depuis Jira,
+GitLab et Outlook, normalise ces données dans un modèle unifié, puis calcule un socle
+d'indicateurs objectifs : taux d'activité, charge par projet, taux de dispersion et disponibilité
+estimée. Un modèle de \textbf{Machine Learning} entraîné sur ces indicateurs permet de prédire, pour
+chaque collaborateur et chaque jour, un niveau de charge (faible, normal, élevé, surchargé).
+
+\par La plateforme intègre également un moteur de détection automatique d'anomalies (surcharge de
+réunions, inactivité, chute d'activité, déséquilibre réunions/production) ainsi qu'un assistant
+conversationnel, \textbf{ARIA}, capable de répondre en langage naturel aux questions des managers à
+partir des données réelles de l'équipe. Le backend est développé en Python avec
+\textbf{FastAPI} et \textbf{SQLAlchemy} ; le modèle prédictif s'appuie sur \textbf{Random Forest} et
+\textbf{pandas} ; l'assistant conversationnel utilise un modèle de langage (\textbf{Llama 3.2})
+exécuté localement via \textbf{Ollama}. Le frontend, développé en \textbf{React}, propose des
+tableaux de bord interactifs orientés aide à la décision plutôt que reporting administratif.
+
+\par Ce rapport présente l'ensemble de la démarche suivie : du contexte et de la problématique
+initiale, jusqu'à l'architecture technique, l'implémentation des différents modules, et les
+résultats obtenus.
+
+\vspace{0.5em}
+\par \textbf{Mots-clés} : pilotage de la charge, traces numériques, Machine Learning, intelligence
+artificielle, tableaux de bord RH, FastAPI, React.

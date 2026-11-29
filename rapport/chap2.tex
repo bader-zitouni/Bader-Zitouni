@@ -1,0 +1,327 @@
+\chapter{Analyse des Besoins et Conception}
+\phantomsection
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+\par Ce chapitre présente l'analyse des besoins fonctionnels et non fonctionnels du projet, la
+modélisation des cas d'utilisation, puis détaille l'architecture globale retenue et les choix
+technologiques qui en découlent.
+
+\section{Spécification des besoins fonctionnels}
+\par À partir du cahier des charges, quatre grands besoins fonctionnels ont été identifiés. Chacun
+est détaillé ci-dessous avec son périmètre précis, afin de servir de référence pour la modélisation
+des cas d'utilisation qui suit.
+
+\subsection{Ingestion des données}
+\par La plateforme doit se connecter à Jira, GitLab et Outlook, en extraire les données pertinentes
+(tickets et leur cycle de vie, commits et projets touchés, réunions avec leurs participants et leur
+durée) et les stocker de manière structurée. Ce besoin recouvre trois exigences plus précises :
+l'authentification auprès de chaque API source avec des identifiants dédiés et révocables, la
+normalisation des trois formats hétérogènes en un référentiel commun, et la capacité à rejouer la
+synchronisation périodiquement sans dépendre d'une intervention manuelle.
+
+\subsection{Calcul des indicateurs}
+\par Les traces brutes normalisées doivent être transformées en indicateurs de charge objectifs par
+ressource, par projet et par jour. Ce besoin implique que chaque indicateur soit défini par une
+formule explicite et reproductible (détaillée au chapitre 5), et que le calcul puisse être exécuté
+aussi bien pour un employé isolé sur une journée que pour une équipe entière sur un mois, sans
+duplication de la logique de calcul entre ces deux cas d'usage.
+
+\subsection{Prédiction de la charge}
+\par Au-delà des indicateurs descriptifs, la plateforme doit entraîner et exploiter un modèle de
+Machine Learning capable de classifier le niveau de charge quotidien d'un collaborateur parmi
+quatre classes ordonnées. Ce besoin inclut la nécessité de pouvoir réentraîner le modèle
+indépendamment du code applicatif (le modèle est sérialisé dans un fichier séparé, rechargé au
+démarrage du backend), afin de ne pas coupler le cycle de vie du modèle à celui du code.
+
+\subsection{Visualisation et pilotage}
+\par La plateforme doit offrir aux managers et aux RH des tableaux de bord, un calendrier
+d'activité par employé, un système d'alertes automatiques et un assistant conversationnel pour
+interroger les données en langage naturel. Ce besoin est le plus directement visible pour
+l'utilisateur final ; il est décliné en plusieurs écrans détaillés dans les chapitres 4, 6 et 7, et
+a fait l'objet d'itérations successives sur l'ergonomie tout au long du projet, notamment sur la
+page de connexion et la navigation principale.
+
+\section{Besoins non fonctionnels}
+\par Au-delà des fonctionnalités, plusieurs exigences non fonctionnelles ont guidé les choix de
+conception. Elles sont présentées ci-dessous avec, pour chacune, la justification métier qui la
+motive et son impact concret sur l'architecture retenue.
+
+\subsection{Sécurité}
+\par L'accès à la plateforme est restreint par authentification JWT, un seul compte manager étant
+autorisé pour cette version du prototype. Cette exigence découle directement de la sensibilité des
+données traitées : la charge de travail individuelle de chaque collaborateur est une information
+qui, mal exposée, pourrait être utilisée de façon abusive (comparaison publique entre pairs,
+pression managériale mal maîtrisée). Restreindre l'accès à un rôle managérial unique, plutôt que de
+complexifier le prototype avec une gestion fine des rôles dès cette version, permet de livrer un
+MVP fonctionnellement complet sans retarder la validation du concept sur un chantier
+d'authentification multi-rôles qui n'apporterait pas de valeur supplémentaire à ce stade.
+
+\subsection{Fiabilité et déterminisme}
+\par Les indicateurs et les timelines d'activité doivent être calculés de façon déterministe à
+partir des données réelles, sans dépendre entièrement d'un modèle génératif. Cette exigence est
+directement liée à l'usage prévu de la plateforme : un manager doit pouvoir faire confiance à un
+chiffre affiché (« 168 minutes de réunion par jour ») sans se demander s'il s'agit d'une estimation
+approximative produite par un LLM. Le chapitre 7 revient en détail sur la séparation stricte entre
+le calcul déterministe (indicateurs, timeline, règles d'alerte) et la synthèse en langage naturel
+produite par le modèle de langage, qui n'intervient jamais comme source de vérité sur les chiffres.
+
+\subsection{Réactivité perçue}
+\par Les réponses de l'assistant IA et des rapports générés sont diffusées en flux continu
+(\textit{streaming}) plutôt qu'attendues en un seul bloc, afin de réduire la latence perçue. Un
+modèle de langage exécuté localement sur un matériel sans GPU dédié peut nécessiter plusieurs
+secondes pour produire une réponse complète ; diffuser les tokens au fur et à mesure de leur
+génération donne au manager un retour visuel immédiat (le texte commence à apparaître en moins d'une
+seconde) même si la génération complète prend plus de temps, ce qui améliore significativement la
+perception de réactivité sans changer la latence réelle de bout en bout.
+
+\subsection{Ergonomie orientée décision}
+\par L'interface doit aider les managers à prendre des décisions rapidement, et non reproduire un
+outil de reporting administratif classique. Concrètement, cette exigence s'est traduite par un
+principe de conception appliqué systématiquement dans les chapitres 6 et 7 : privilégier une lecture
+synthétique immédiate (un score, un statut coloré, une alerte classée par sévérité) complétée d'un
+accès au détail à la demande (clic pour afficher la timeline complète), plutôt qu'un tableau exhaustif
+de données brutes qui obligerait le manager à interpréter lui-même chaque chiffre.
+
+\subsection{Confidentialité}
+\par Les données de charge des collaborateurs sont sensibles ; l'assistant IA s'exécute localement
+via Ollama afin qu'aucune donnée ne quitte l'infrastructure de l'entreprise. Cette exigence exclut
+d'emblée l'usage d'une API d'IA générative hébergée par un tiers, quelle que soit sa qualité de
+réponse, car l'envoi de statistiques de charge individuelle de 200 employés à un service externe
+constituerait un risque de conformité et de confidentialité disproportionné par rapport au gain de
+qualité de génération qu'apporterait un modèle plus volumineux hébergé dans le cloud.
+
+\subsection{Maintenabilité}
+\par Le backend est organisé en couches \textit{routers}/\textit{services} clairement séparées (
+détaillé au chapitre 4), et la couche de données repose sur une source de vérité unique (les
+fichiers CSV normalisés) plutôt que sur des copies redondantes maintenues séparément par chaque
+module. Cette exigence, bien que moins visible pour l'utilisateur final que les précédentes, a
+directement motivé une refonte du pipeline d'ingestion en cours de projet (abandon d'une ingestion
+directe et dupliquée par chaque module, au profit d'un référentiel CSV partagé), documentée au
+chapitre 5.
+
+\section{Cas d'utilisation}
+\par Cette section modélise les principaux cas d'utilisation de la plateforme, du point de vue de
+ses deux acteurs : le \textbf{Manager}, qui consulte les données de son équipe et interagit avec
+ARIA, et le \textbf{Système}, qui exécute les synchronisations et les prédictions de façon
+autonome ou planifiée.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.65\textwidth,height=0.78\textheight,keepaspectratio]{images/diag_cas_utilisation.png}
+\caption{Diagramme de cas d'utilisation global}
+\end{figure}
+
+\par Le tableau suivant détaille textuellement les cas d'utilisation les plus représentatifs de
+chaque module de la plateforme.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{10cm}|}
+\hline
+Titre & \textbf{Se connecter} \\ \hline
+Acteur & Manager \\ \hline
+Résumé & Permet au manager d'accéder à la plateforme via son adresse email autorisée. \\ \hline
+Pré-condition & L'adresse email du manager est configurée comme compte autorisé. \\ \hline
+Post-condition & Le manager est authentifié et un jeton JWT est délivré. \\ \hline
+Scénario & 1. Le manager saisit son adresse email. \newline
+2. Le frontend envoie la requête à l'API. \newline
+3. Le backend valide l'adresse et génère un jeton JWT. \newline
+4. Le manager est redirigé vers le tableau de bord. \\ \hline
+\end{tabular}
+\caption{Description textuelle du cas d'utilisation « Se connecter »}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{10cm}|}
+\hline
+Titre & \textbf{Consulter le calendrier d'un employé} \\ \hline
+Acteur & Manager \\ \hline
+Résumé & Permet de visualiser, heure par heure, l'activité réelle et prédite d'un employé pour une
+journée donnée. \\ \hline
+Pré-condition & L'employé existe dans le référentiel et possède des traces d'activité. \\ \hline
+Post-condition & La timeline de la journée est affichée, complétée par les segments prédits. \\
+\hline
+Scénario & 1. Le manager sélectionne un employé et une date. \newline
+2. Le backend charge les événements Jira, GitLab et Outlook du jour. \newline
+3. Le moteur de timeline complète les segments non couverts par une trace. \newline
+4. La timeline complète est retournée et affichée. \\ \hline
+\end{tabular}
+\caption{Description textuelle du cas d'utilisation « Consulter le calendrier d'un employé »}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{10cm}|}
+\hline
+Titre & \textbf{Prédire la charge d'un employé} \\ \hline
+Acteur & Manager, Système \\ \hline
+Résumé & Calcule les indicateurs du jour pour un employé et prédit son niveau de charge. \\ \hline
+Pré-condition & Le modèle de Machine Learning est entraîné et disponible. \\ \hline
+Post-condition & Un label de charge, un niveau de confiance et les indicateurs sont retournés. \\
+\hline
+Scénario & 1. Le manager choisit un employé et une date. \newline
+2. Le backend calcule les indicateurs à partir des trois sources. \newline
+3. Le modèle prédit la classe de charge la plus probable. \newline
+4. Le résultat est affiché avec le détail des indicateurs. \\ \hline
+\end{tabular}
+\caption{Description textuelle du cas d'utilisation « Prédire la charge d'un employé »}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{10cm}|}
+\hline
+Titre & \textbf{Discuter avec ARIA} \\ \hline
+Acteur & Manager \\ \hline
+Résumé & Permet d'interroger en langage naturel les données de charge de l'équipe. \\ \hline
+Pré-condition & Le service Ollama est démarré et accessible par le backend. \\ \hline
+Post-condition & Une réponse contextualisée, fondée sur les données réelles, est diffusée en
+continu au manager. \\ \hline
+Scénario & 1. Le manager pose une question dans le widget ARIA. \newline
+2. Le backend détecte l'intention de la question. \newline
+3. Les données pertinentes sont chargées et injectées dans le prompt. \newline
+4. La réponse du modèle est diffusée token par token. \\ \hline
+\end{tabular}
+\caption{Description textuelle du cas d'utilisation « Discuter avec ARIA »}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{10cm}|}
+\hline
+Titre & \textbf{Consulter les alertes de charge} \\ \hline
+Acteur & Manager, Système \\ \hline
+Résumé & Permet de consulter les situations à risque détectées automatiquement pour son équipe,
+triées par sévérité. \\ \hline
+Pré-condition & Les indicateurs mensuels du mois courant et du mois précédent ont été calculés pour
+l'équipe. \\ \hline
+Post-condition & La liste des alertes est affichée avec leur sévérité et une action recommandée. \\
+\hline
+Scénario & 1. Le manager ouvre la page des alertes. \newline
+2. Le backend recalcule les indicateurs du mois courant et du mois précédent. \newline
+3. Le moteur de règles évalue chaque employé actif selon les cinq règles décrites au chapitre 6.
+\newline
+4. Les alertes déclenchées sont retournées, triées par sévérité décroissante. \\ \hline
+\end{tabular}
+\caption{Description textuelle du cas d'utilisation « Consulter les alertes de charge »}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{10cm}|}
+\hline
+Titre & \textbf{Créer et suivre une tâche manuelle} \\ \hline
+Acteur & Manager \\ \hline
+Résumé & Permet au manager de créer une tâche de suivi pour un employé, indépendamment de Jira, et
+de suivre son avancement. \\ \hline
+Pré-condition & L'employé cible existe dans le référentiel. \\ \hline
+Post-condition & La tâche est créée avec le statut initial « à faire » et apparaît dans le tableau
+Kanban du manager. \\ \hline
+Scénario & 1. Le manager renseigne le titre, la description, l'échéance et la priorité de la
+tâche. \newline
+2. Le backend vérifie que l'employé désigné existe et que la priorité est valide. \newline
+3. La tâche est persistée en base et retournée avec un statut initial « à faire ». \newline
+4. Le manager peut ensuite faire progresser la tâche entre les colonnes du tableau Kanban. \\
+\hline
+\end{tabular}
+\caption{Description textuelle du cas d'utilisation « Créer et suivre une tâche manuelle »}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{10cm}|}
+\hline
+Titre & \textbf{Comparer deux périodes} \\ \hline
+Acteur & Manager \\ \hline
+Résumé & Permet de comparer les indicateurs d'un employé ou d'une équipe entre deux mois distincts.
+\\ \hline
+Pré-condition & Des données d'activité existent pour les deux mois sélectionnés. \\ \hline
+Post-condition & Les indicateurs des deux périodes sont affichés côte à côte avec la variation en
+pourcentage de chacun. \\ \hline
+Scénario & 1. Le manager choisit un mode de comparaison (employé, équipe ou vue globale) et deux
+mois. \newline
+2. Le backend calcule les statistiques agrégées pour chacun des deux mois. \newline
+3. Les écarts entre les deux périodes sont calculés pour chaque indicateur. \newline
+4. Une phrase de synthèse est générée par le LLM à partir de ces écarts. \\ \hline
+\end{tabular}
+\caption{Description textuelle du cas d'utilisation « Comparer deux périodes »}
+\end{table}
+
+\section{Diagramme de classes}
+
+\ScreenshotFigure{0.8}{diag_classes.png}{Diagramme de classes du modèle de données}
+
+\par Le diagramme ci-dessus présente les principales entités persistées par l'application ainsi que
+leurs relations : un \texttt{User} (manager) peut créer plusieurs \texttt{ManualTask} et
+\texttt{DayComment}, chacune rattachée à un \texttt{Employee} identifié par son nom d'utilisateur,
+lui-même rattaché à une \texttt{Team} ; une table \texttt{ActivitySource} conserve, indépendamment
+de ces entités métier, la fraîcheur de synchronisation de chacune des trois sources externes. Le
+référentiel des employés est partagé par les trois sources de données externes (chapitre 4).
+
+\section{Architecture globale}
+
+\ScreenshotFigure{0.9}{diag_architecture_globale.png}{Architecture globale de la plateforme}
+
+\par La plateforme adopte l'architecture en trois couches présentée ci-dessus :
+
+\begin{itemize}
+\item[$\bullet$] \textbf{Couche de données} : des fichiers CSV normalisés (un par source :
+Jira, GitLab, Outlook, ainsi qu'un référentiel des employés) constituent la source de vérité pour
+le calcul des indicateurs, le modèle de Machine Learning et l'assistant conversationnel. Une base
+de données relationnelle (via SQLAlchemy, SQLite en développement et compatible PostgreSQL en
+production) complète ce socle pour les données propres à l'application : comptes utilisateurs,
+tâches manuelles, commentaires journaliers et fraîcheur de synchronisation des sources.
+\item[$\bullet$] \textbf{Couche backend} : une API développée avec FastAPI, organisée en neuf
+\textit{routers} (points d'entrée HTTP, un par domaine fonctionnel) et en \textit{services}
+distincts portant la logique métier, qui expose les opérations d'authentification, de calendrier,
+d'indicateurs, d'analyse RH et d'intelligence artificielle.
+\item[$\bullet$] \textbf{Couche frontend} : une application React (SPA) qui consomme l'API
+backend et affiche les tableaux de bord, le calendrier d'activité et l'assistant conversationnel.
+\end{itemize}
+
+\par Ce découpage en trois couches a été retenu par opposition à deux alternatives envisagées lors
+de la phase de cadrage. Une architecture entièrement monolithique, où le frontend serait rendu
+directement côté serveur, aurait simplifié le déploiement mais aurait rendu plus difficile la
+diffusion en flux continu des réponses du LLM vers une interface réactive, une exigence non
+fonctionnelle centrale du projet. À l'inverse, une décomposition en véritables microservices
+indépendants (un service par source de données, un service par domaine métier, chacun avec sa
+propre base de données) aurait apporté une isolation plus forte, mais aurait introduit une
+complexité d'orchestration et de déploiement disproportionnée par rapport au périmètre d'un MVP
+développé par une seule personne sur six mois. L'architecture retenue — un unique backend modulaire,
+organisé en couches internes clairement séparées plutôt qu'en services physiquement distincts —
+constitue un compromis délibéré entre ces deux extrêmes, cohérent avec les contraintes de temps et
+de ressources du projet.
+
+\section{Choix technologiques}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{9cm}|}
+\hline
+\textbf{Technologie} & \textbf{Rôle} \\ \hline
+FastAPI & Framework backend Python, exposition de l'API REST. \\ \hline
+SQLAlchemy & ORM pour la persistance des données applicatives (SQLite / PostgreSQL). \\ \hline
+pandas & Chargement et traitement des données CSV issues de Jira, GitLab et Outlook. \\ \hline
+scikit-learn / joblib & Entraînement et chargement du modèle de classification du niveau de charge. \\
+\hline
+Ollama (Llama 3.2) & Exécution locale d'un modèle de langage (LLM) pour l'assistant conversationnel
+ARIA et la génération de rapports en langage naturel. \\ \hline
+React + Vite & Interface utilisateur (SPA) et outil de build du frontend. \\ \hline
+JWT & Authentification et sécurisation des échanges entre le frontend et l'API. \\ \hline
+\end{tabular}
+\caption{Choix technologiques retenus}
+\end{table}
+
+\par Le tableau ci-dessus résume les principales technologies retenues et leur rôle dans la
+plateforme. Ces choix privilégient systématiquement des briques matures, largement documentées et
+gratuites (aucune licence commerciale ni service payant), un critère important pour un outil interne
+développé et maintenu par une petite équipe, où le coût de possession à long terme pèse autant que
+la performance brute dans l'arbitrage technologique.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+\par Ce chapitre a présenté l'analyse des besoins, la modélisation des cas d'utilisation et
+l'architecture retenue pour répondre à la problématique de pilotage de la charge. Le chapitre
+suivant détaille l'implémentation des fondations du backend : authentification et modèles de
+données.

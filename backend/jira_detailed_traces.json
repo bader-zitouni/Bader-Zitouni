@@ -1,0 +1,206 @@
+{
+  "person_id": "badr.zitouni",
+  "generated_at": "2026-04-22T14:46:30.576670Z",
+  "jira_traces": [
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Rank",
+      "issue_id": "KAN-8",
+      "issue_summary": "TESTING 2",
+      "timestamp": "2026-04-22T09:56:29.003+0100",
+      "details": "Changed Rank from 'None' to 'Ranked higher'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Status",
+      "issue_id": "KAN-8",
+      "issue_summary": "TESTING 2",
+      "timestamp": "2026-04-22T09:56:28.488+0100",
+      "details": "Changed Status from 'To Do' to 'In Progress'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Rank",
+      "issue_id": "KAN-7",
+      "issue_summary": "TESTING 1",
+      "timestamp": "2026-04-22T09:56:28.095+0100",
+      "details": "Changed Rank from 'None' to 'Ranked lower'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Status",
+      "issue_id": "KAN-7",
+      "issue_summary": "TESTING 1",
+      "timestamp": "2026-04-22T09:56:27.661+0100",
+      "details": "Changed Status from 'In Progress' to 'In Review'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Rank",
+      "issue_id": "KAN-7",
+      "issue_summary": "TESTING 1",
+      "timestamp": "2026-04-22T09:56:22.124+0100",
+      "details": "Changed Rank from 'None' to 'Ranked higher'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Status",
+      "issue_id": "KAN-7",
+      "issue_summary": "TESTING 1",
+      "timestamp": "2026-04-22T09:56:21.627+0100",
+      "details": "Changed Status from 'To Do' to 'In Progress'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Created Task",
+      "issue_id": "KAN-9",
+      "issue_summary": "TESTING 3",
+      "timestamp": "2026-04-22T09:56:18.861+0100",
+      "details": "Created task 'TESTING 3'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Summary",
+      "issue_id": "KAN-8",
+      "issue_summary": "TESTING 2",
+      "timestamp": "2026-04-22T09:56:13.799+0100",
+      "details": "Changed Summary from 'VERIFICATION 2' to 'TESTING 2'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Summary",
+      "issue_id": "KAN-7",
+      "issue_summary": "TESTING 1",
+      "timestamp": "2026-04-22T09:56:08.624+0100",
+      "details": "Changed Summary from 'VERIFICATION 1' to 'TESTING 1'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Created Task",
+      "issue_id": "KAN-8",
+      "issue_summary": "TESTING 2",
+      "timestamp": "2026-04-22T09:55:55.481+0100",
+      "details": "Created task 'TESTING 2'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Created Task",
+      "issue_id": "KAN-7",
+      "issue_summary": "TESTING 1",
+      "timestamp": "2026-04-22T09:55:49.577+0100",
+      "details": "Created task 'TESTING 1'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Resolution",
+      "issue_id": "KAN-5",
+      "issue_summary": "TASK 1",
+      "timestamp": "2026-04-22T09:55:34.144+0100",
+      "details": "Changed Resolution from 'None' to 'Done'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Status",
+      "issue_id": "KAN-5",
+      "issue_summary": "TASK 1",
+      "timestamp": "2026-04-22T09:55:34.144+0100",
+      "details": "Changed Status from 'In Review' to 'Done'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Status",
+      "issue_id": "KAN-6",
+      "issue_summary": "TASK 2",
+      "timestamp": "2026-04-22T09:55:32.524+0100",
+      "details": "Changed Status from 'To Do' to 'In Review'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Created Task",
+      "issue_id": "KAN-6",
+      "issue_summary": "TASK 2",
+      "timestamp": "2026-04-22T09:55:31.980+0100",
+      "details": "Created task 'TASK 2'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Status",
+      "issue_id": "KAN-5",
+      "issue_summary": "TASK 1",
+      "timestamp": "2026-04-22T09:55:29.831+0100",
+      "details": "Changed Status from 'To Do' to 'In Review'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Created Task",
+      "issue_id": "KAN-5",
+      "issue_summary": "TASK 1",
+      "timestamp": "2026-04-22T09:55:29.158+0100",
+      "details": "Created task 'TASK 1'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Summary",
+      "issue_id": "KAN-2",
+      "issue_summary": "TASK 3",
+      "timestamp": "2026-04-22T09:55:22.795+0100",
+      "details": "Changed Summary from 'T\u00e2che\u00a02' to 'TASK 3'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Summary",
+      "issue_id": "KAN-4",
+      "issue_summary": "TASK 2",
+      "timestamp": "2026-04-22T09:55:13.195+0100",
+      "details": "Changed Summary from 'TODO1' to 'TASK 2'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Summary",
+      "issue_id": "KAN-1",
+      "issue_summary": "TASK 1",
+      "timestamp": "2026-04-22T09:55:05.909+0100",
+      "details": "Changed Summary from 'T\u00e2che\u00a01' to 'TASK 1'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Created Task",
+      "issue_id": "KAN-4",
+      "issue_summary": "TASK 2",
+      "timestamp": "2026-04-07T11:47:55.526+0100",
+      "details": "Created task 'TASK 2'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Status",
+      "issue_id": "KAN-2",
+      "issue_summary": "TASK 3",
+      "timestamp": "2026-04-07T11:28:21.959+0100",
+      "details": "Changed Status from 'To Do' to 'In Progress'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Modified Status",
+      "issue_id": "KAN-1",
+      "issue_summary": "TASK 1",
+      "timestamp": "2026-04-07T11:28:21.744+0100",
+      "details": "Changed Status from 'To Do' to 'To Do'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Created Task",
+      "issue_id": "KAN-2",
+      "issue_summary": "TASK 3",
+      "timestamp": "2026-04-07T11:28:21.283+0100",
+      "details": "Created task 'TASK 3'"
+    },
+    {
+      "member_name": "Badr zitouni",
+      "action_type": "Created Task",
+      "issue_id": "KAN-1",
+      "issue_summary": "TASK 1",
+      "timestamp": "2026-04-07T11:28:20.981+0100",
+      "details": "Created task 'TASK 1'"
+    }
+  ]
+}

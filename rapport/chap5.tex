@@ -1,0 +1,194 @@
+\chapter{Tableaux de Bord RH et Système d'Alertes}
+\phantomsection
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+\par Ce chapitre présente les fonctionnalités destinées aux ressources humaines et aux managers :
+le tableau de bord par équipe, la carte de chaleur d'activité annuelle, et le moteur de détection
+automatique d'alertes de charge.
+
+\section{Tableau de bord par équipe}
+\par Le tableau de bord par équipe agrège, pour un mois donné, les indicateurs de chaque
+collaborateur actif et calcule, par équipe :
+\begin{itemize}
+\item[$\bullet$] un \textbf{score} synthétique d'activité (\textit{dev score}), combinant les
+contributions GitLab, Jira et Outlook avec des poids différenciés selon la formule présentée au
+chapitre 5 (le développement pesant davantage que les réunions), plafonné à 100 ;
+\item[$\bullet$] une \textbf{tendance} par rapport au mois précédent : le score du mois est comparé
+à celui du mois précédent, une variation supérieure à deux points étant qualifiée de hausse, une
+variation inférieure à moins deux points d'une baisse, et l'intervalle intermédiaire de stable ;
+\item[$\bullet$] le nombre de collaborateurs en situation de surcharge ou de charge élevée, selon
+les seuils du tableau~\ref{tab:seuils-charge} du chapitre 5 ;
+\item[$\bullet$] le meilleur contributeur et la liste des \textit{leads} de l'équipe.
+\end{itemize}
+\par Les équipes sont ensuite classées par score moyen décroissant, ce qui permet à un responsable
+RH d'identifier en un coup d'œil les équipes qui nécessitent une attention particulière.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{images/screenshot_dashboard_equipes.png}
+\caption{Tableau de bord par équipe — vue agrégée des dix équipes de l'organisation}
+\label{fig:dashboard-equipes}
+\end{figure}
+
+\par La figure~\ref{fig:dashboard-equipes} présente cet écran pour le mois d'octobre 2024 : chaque
+carte d'équipe affiche sa charge moyenne par jour, le nombre de collaborateurs surchargés ou en
+charge haute, son meilleur contributeur (\textit{top performer}) et l'évolution de son score par
+rapport au mois précédent. Cet écran est produit par le composant frontend \texttt{TeamDashboard},
+qui consomme l'endpoint \texttt{GET~/hr/team-dashboard} et permet de déplier une équipe à la fois
+pour comparer visuellement, à l'aide de barres superposées, son score du mois courant à celui du
+mois précédent.
+
+\section{Carte de chaleur d'activité}
+\par Une carte de chaleur annuelle agrège, jour par jour, le volume d'activité toutes sources
+confondues pour une équipe donnée (ou pour l'ensemble de l'organisation). Elle permet de repérer
+visuellement les périodes de forte activité collective, les creux d'activité, ainsi que d'éventuels
+motifs récurrents liés à la saisonnalité du travail.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{images/screenshot_heatmap.png}
+\caption{Carte de chaleur d'activité annuelle, toutes équipes confondues}
+\label{fig:heatmap}
+\end{figure}
+
+\par La figure~\ref{fig:heatmap} montre cette vue pour l'ensemble de l'organisation sur l'année
+2025 : les jours ouvrés apparaissent nettement plus foncés que les week-ends, et les indicateurs
+synthétiques en haut de l'écran (jours actifs, activités totales, moyenne par jour actif, pic
+d'activité) donnent une lecture immédiate du volume global.
+
+\section{Moteur de détection d'alertes}
+\par Au-delà des indicateurs agrégés, un moteur de règles détecte automatiquement cinq situations à
+risque, chacune associée à un niveau de sévérité et à une recommandation d'action.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|p{3.3cm}|l|p{7.5cm}|}
+\hline
+\textbf{Type d'alerte} & \textbf{Sévérité} & \textbf{Condition de déclenchement} \\ \hline
+Surcharge réunions & Critique & \texttt{avg\_meet > 160} minutes par jour ouvré en moyenne sur le
+mois. \\ \hline
+Surcharge réunions & Élevée & \texttt{110 < avg\_meet \textless= 160} minutes par jour ouvré. \\
+\hline
+Inactivité développeur & Élevée & \texttt{dev == 0} (aucune contribution Jira ou GitLab) et
+\texttt{ou >= 20} réunions dans le mois. \\ \hline
+Réunionite & Moyenne & Nombre de réunions \texttt{ou} supérieur au 75\up{e} percentile (\texttt{p75})
+de l'équipe, avec \texttt{dev \textless= 1} et \texttt{ou >= 30}. \\ \hline
+Chute d'activité & Moyenne & Contribution dev du mois précédent \texttt{p\_dev >= 3} et chute d'au
+moins deux contributions ce mois (\texttt{dev \textless= p\_dev - 2}). \\ \hline
+Déséquilibre réunions/dev & Moyenne & Contribution dev soutenue (\texttt{dev >= 3}) combinée à un
+volume de réunions élevé (\texttt{ou >= p75} et \texttt{avg\_meet > 80}). \\ \hline
+\end{tabular}
+\caption{Règles exactes du moteur de détection d'alertes}
+\label{tab:regles-alertes}
+\end{table}
+
+\par Le tableau~\ref{tab:regles-alertes} détaille la condition de déclenchement exacte de chaque
+règle, telle qu'implémentée dans le service d'analyse RH ; \texttt{avg\_meet} désigne la moyenne
+quotidienne de minutes de réunion sur le mois, \texttt{dev} le nombre cumulé de contributions Jira
+et GitLab, et \texttt{p75} le 75\up{e} percentile du nombre de réunions au sein de l'équipe du
+collaborateur concerné. Chaque alerte est accompagnée d'une description factuelle citant les
+chiffres exacts ayant déclenché la règle, et d'une recommandation d'action concrète destinée au
+manager, résumées dans le tableau~\ref{tab:recommandations}. Le calcul du 75\up{e} percentile est
+effectué équipe par équipe plutôt que sur l'ensemble de l'organisation, afin de tenir compte du fait
+que la charge de réunions « normale » diffère structurellement entre, par exemple, une équipe
+produit très exposée aux parties prenantes externes et une équipe d'infrastructure dont l'essentiel
+du travail est asynchrone — comparer un individu au 75\up{e} percentile de sa propre équipe évite de
+déclencher des faux positifs systématiques sur les équipes dont la culture de réunion diffère de la
+moyenne générale.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|p{3.6cm}|p{9cm}|}
+\hline
+\textbf{Type d'alerte} & \textbf{Recommandation d'action associée} \\ \hline
+Surcharge réunions & Auditer les réunions récurrentes du collaborateur pour en identifier
+d'éventuelles à annuler ou raccourcir ; envisager de bloquer des plages de \textit{focus time}
+protégées dans son calendrier. \\ \hline
+Inactivité développeur & Vérifier si le collaborateur est mobilisé sur des activités non tracées
+par les trois sources (support client, formation, tâches administratives) avant de conclure à une
+sous-charge réelle. \\ \hline
+Réunionite & Questionner la nécessité de la présence systématique du collaborateur à l'ensemble des
+réunions de son équipe, notamment celles où sa contribution active est limitée. \\ \hline
+Chute d'activité & Planifier un entretien individuel pour comprendre la cause de la baisse
+(blocage technique, changement de périmètre, motivation) avant qu'elle ne s'installe durablement.
+\\ \hline
+Déséquilibre réunions/dev & Vérifier que la charge de réunions ne s'effectue pas au détriment du
+temps de production, en particulier lorsque le collaborateur est engagé sur un livrable à échéance
+proche. \\ \hline
+\end{tabular}
+\caption{Recommandations d'action associées à chaque type d'alerte}
+\label{tab:recommandations}
+\end{table}
+
+\ScreenshotFigure{0.75}{diag_activite_alertes.png}{Diagramme d'activité du moteur d'alertes}
+
+\par Le tableau suivant décrit textuellement le cas d'utilisation correspondant à la consultation
+des alertes par un manager.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{10cm}|}
+\hline
+Titre & \textbf{Consulter les alertes de charge} \\ \hline
+Acteur & Manager \\ \hline
+Résumé & Permet au manager de consulter les situations à risque détectées automatiquement pour son
+équipe. \\ \hline
+Pré-condition & Les indicateurs mensuels de l'équipe ont été calculés. \\ \hline
+Post-condition & La liste des alertes est affichée, triée par sévérité décroissante. \\ \hline
+Scénario & 1. Le manager ouvre la page des alertes. \newline
+2. Le backend recalcule les indicateurs du mois courant et du mois précédent. \newline
+3. Le moteur de règles évalue chaque employé actif. \newline
+4. Les alertes déclenchées sont retournées avec leur sévérité et une action recommandée. \\ \hline
+\end{tabular}
+\caption{Description textuelle du cas d'utilisation « Consulter les alertes de charge »}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{images/screenshot_alertes_rh.png}
+\caption{Écran « Alertes RH » — 17 alertes détectées pour décembre 2025}
+\label{fig:alertes-rh}
+\end{figure}
+
+\par La figure~\ref{fig:alertes-rh} présente l'écran « Alertes RH » pour le mois de décembre 2025 :
+17 alertes ont été détectées, dont une critique et sept élevées, toutes liées à des surcharges de
+réunions. Chaque alerte affiche le collaborateur concerné, la charge exacte en minutes par jour, un
+score de confiance et les libellés de l'équipe et de la règle déclenchée, ce qui permet au manager
+d'agir directement sans recalcul manuel.
+
+\section{Points d'accès de l'API RH}
+\par Le tableau~\ref{tab:endpoints-rh} détaille les trois endpoints du module d'analyse RH, tous
+montés sous le préfixe \texttt{/hr}, avec leurs paramètres de requête et leurs valeurs par défaut.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{7cm}|}
+\hline
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description} \\ \hline
+GET & \texttt{/hr/team-dashboard} & Retourne le tableau de bord agrégé par équipe
+(\textit{query} : \texttt{month}, par défaut le mois courant). \\ \hline
+GET & \texttt{/hr/heatmap} & Retourne la carte de chaleur d'activité annuelle (\textit{query} :
+\texttt{year}, \texttt{team} optionnel pour filtrer une équipe précise). \\ \hline
+GET & \texttt{/hr/alerts} & Retourne la liste des alertes détectées, triées par sévérité
+décroissante (\textit{query} : \texttt{month}, \texttt{period} valant \texttt{month} ou
+\texttt{all}). \\ \hline
+\end{tabular}
+\caption{Endpoints du module d'analyse RH}
+\label{tab:endpoints-rh}
+\end{table}
+
+\par Côté frontend, la carte de chaleur est produite par le composant \texttt{PresenceHeatmap}, qui
+reproduit visuellement la convention popularisée par les graphes de contributions de GitHub : une
+grille de cellules colorées selon cinq paliers d'intensité, du rose clair au rouge foncé de
+l'identité visuelle Vermeg, avec une infobulle affichant le nombre exact d'activités au survol de
+chaque jour. Le composant \texttt{HRAlerts} affiche quant à lui la liste des alertes avec des
+compteurs cliquables par sévérité (critique, élevée, modérée) qui font office de filtres rapides, et
+des chips de filtre supplémentaires par type de règle, permettant à un responsable RH de se
+concentrer par exemple uniquement sur les situations de surcharge de réunions à l'échelle de
+l'organisation.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+\par Ce chapitre a présenté les tableaux de bord RH et le moteur d'alertes qui transforment les
+indicateurs de charge en informations directement exploitables par les managers. Le chapitre
+suivant présente l'assistant conversationnel de la plateforme et le calendrier intelligent.

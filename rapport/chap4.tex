@@ -1,0 +1,330 @@
+\chapter{Ingestion des Données et Indicateurs de Charge}
+\phantomsection
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+\par Ce chapitre détaille le cœur analytique de la plateforme : la collecte et la normalisation des
+données issues de Jira, GitLab et Outlook, le calcul des indicateurs de charge, et le modèle de
+Machine Learning utilisé pour prédire le niveau de charge quotidien d'un collaborateur. Il constitue
+le chapitre le plus dense du rapport, car c'est sur ce pipeline que reposent l'ensemble des
+fonctionnalités présentées aux chapitres 6 et 7.
+
+\section{Architecture générale du pipeline d'ingestion}
+\par Chaque source alimente un fichier CSV dédié dans le dossier \texttt{datasets/}, chargé et mis
+en cache par un module d'accès aux données (\texttt{csv\_loader.py}). Ces trois jeux de données sont
+ensuite normalisés en un référentiel commun par employé et par jour, comprenant la source, le type
+d'activité, l'horodatage, la durée et le projet concerné le cas échéant. Ce choix d'une
+\textbf{architecture CSV-first} — plutôt qu'une base de données relationnelle alimentée directement
+par les API sources — mérite d'être justifié : la quasi-totalité des endpoints métier (indicateurs,
+chat ARIA, tableaux de bord RH, moteur d'alertes) lisent ces fichiers CSV via la bibliothèque
+\textbf{pandas}, et non la base SQL. La base SQLAlchemy, détaillée au chapitre 4, ne sert qu'aux
+entités propres à l'application (comptes utilisateurs, tâches manuelles, commentaires, statut de
+synchronisation) — jamais aux traces d'activité elles-mêmes. Ce découplage permet de recharger et de
+retraiter l'intégralité de l'historique d'activité sans migration de schéma, un avantage significatif
+en phase de prototypage où le modèle d'indicateurs a évolué plusieurs fois au cours du projet.
+
+\par Ce référentiel unique alimente à la fois :
+\begin{itemize}
+\item[$\bullet$] le calendrier d'activité affiché dans l'interface ;
+\item[$\bullet$] le calcul des indicateurs et l'entraînement/l'exécution du modèle de Machine
+Learning ;
+\item[$\bullet$] l'assistant conversationnel et les rapports générés par le LLM.
+\end{itemize}
+\par Une même source de vérité pour ces trois usages évite les incohérences qui existaient dans une
+première version du pipeline, où l'ingestion en base et le calcul des indicateurs interrogeaient
+séparément les API sources sans être garantis synchronisés.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{images/screenshot_dashboard_employe.png}
+\caption{Calendrier d'activité d'un employé — vue mensuelle}
+\label{fig:calendrier-employe}
+\end{figure}
+
+\par La figure~\ref{fig:calendrier-employe} illustre le calendrier d'activité d'un employé pour le
+mois d'août 2026 : le graphique d'activité quotidienne distingue les trois sources par couleur
+(Jira, GitLab, Outlook), le calendrier mensuel signale le nombre d'activités par jour, et le panneau
+de droite résume la source la plus active, le taux de présence du mois et les jours les plus actifs.
+Cette vue est le point d'entrée principal du manager pour explorer l'activité réelle d'un
+collaborateur avant toute décision.
+
+\section{Connecteurs aux sources externes}
+\par Chacune des trois sources est interrogée par un client dédié (\texttt{gitlab\_client.py},
+\texttt{jira\_client.py}, \texttt{outlook\_client.py}), chargé de l'authentification, de la
+pagination et de la normalisation minimale du format de réponse avant écriture en CSV par le module
+\texttt{csv\_sync.py}.
+
+\subsection{Client GitLab}
+\par Le client GitLab s'authentifie par un jeton privé transmis dans l'en-tête HTTP
+\texttt{PRIVATE-TOKEN}, configuré via les variables d'environnement \texttt{GITLAB\_URL},
+\texttt{GITLAB\_TOKEN} et \texttt{GITLAB\_PROJECT\_ID}. L'identifiant d'un projet GitLab peut être
+soit numérique, soit un chemin de la forme \texttt{groupe/projet} ; dans ce second cas, le caractère
+« / » doit être encodé en \texttt{\%2F} pour être accepté par l'API v4 de GitLab — un détail
+d'intégration facilement source d'erreur 404 silencieuse si l'encodage est omis. La récupération des
+commits pose une difficulté particulière liée à la pagination : l'API GitLab ne renvoie qu'une page
+de cent résultats par défaut, si bien qu'une première version du connecteur, qui ne lisait qu'une
+seule page, perdait silencieusement la majorité des commits sur un dépôt actif de plusieurs
+centaines de commits. Le connecteur final suit systématiquement l'en-tête de réponse
+\texttt{x-next-page} et poursuit la pagination jusqu'à son épuisement (borné à cent pages par
+sécurité), ce qui a corrigé ce bogue de sous-comptage.
+
+\subsection{Client Jira}
+\par Le client Jira s'authentifie par authentification HTTP Basic (adresse email et jeton d'API),
+configurée via \texttt{JIRA\_BASE\_URL}, \texttt{JIRA\_EMAIL} et \texttt{JIRA\_API\_TOKEN}. Le
+pipeline de synchronisation retient une donnée par ticket (et non une ligne par événement de son
+historique) : pour chaque ticket assigné à un employé, les dates de début et de fin réelles
+(\texttt{started\_date}, \texttt{completed\_date}) sont déduites en parcourant l'historique des
+changements de statut du ticket (\textit{changelog}), à la recherche du premier changement sortant
+d'un statut « à faire » et du premier changement entrant dans un statut « terminé ». Cette
+détection est bilingue (les libellés de statut varient selon la configuration linguistique du projet
+Jira, par exemple « À faire »/« To Do » ou « Terminé »/« Done »), ce qui rend le connecteur
+utilisable sur un projet configuré en français comme en anglais sans adaptation de code.
+
+\subsection{Client Outlook (Microsoft Graph)}
+\par Le client Outlook interroge l'API Microsoft Graph selon deux modes d'authentification
+possibles : soit un flux applicatif (\textit{client credentials}, via la bibliothèque \textbf{MSAL})
+adapté à une synchronisation automatisée sans utilisateur connecté, soit un jeton délégué de courte
+durée pour des tests ponctuels. Le mode applicatif nécessite un consentement administrateur préalable
+sur l'autorisation \texttt{Calendars.Read} au niveau de l'application enregistrée dans Azure Active
+Directory, et cible explicitement la boîte aux lettres d'un utilisateur par son identifiant
+(\texttt{/users/\{id\}/calendar}), l'endpoint \texttt{/me} n'étant disponible qu'en contexte délégué.
+La récupération des événements suit la pagination native de Microsoft Graph (lien
+\texttt{@odata.nextLink}) sur une fenêtre de récupération de 400 jours par défaut — une fenêtre plus
+courte tronquerait silencieusement les mois anciens de l'historique de réunions, un piège identifié
+en cours de développement lors de la validation des données historiques.
+
+\subsection{Planification automatique des synchronisations}
+\par Les trois connecteurs sont exécutés séquentiellement par une tâche planifiée
+(\texttt{scheduler.py}), reposant sur la bibliothèque \textbf{APScheduler} et son
+\texttt{BackgroundScheduler}, qui exécute la synchronisation dans un thread séparé du processus
+principal sans nécessiter d'infrastructure de file de tâches externe (Celery, Redis). La fréquence
+par défaut est de dix minutes (variable d'environnement \texttt{SYNC\_INTERVAL\_MINUTES}), avec une
+première exécution déclenchée immédiatement au démarrage du serveur plutôt que d'attendre le premier
+intervalle. Deux options de configuration protègent la robustesse du pipeline : \texttt{max\_instances=1}
+empêche qu'une nouvelle synchronisation ne démarre avant que la précédente ne soit terminée (utile
+si une source répond anormalement lentement), et \texttt{coalesce=True} évite qu'un redémarrage
+tardif du serveur ne déclenche un rattrapage de toutes les exécutions manquées d'affilée. Chaque
+source est isolée dans son propre bloc de gestion d'erreurs : l'échec de la synchronisation Outlook,
+par exemple, n'empêche pas celle de Jira et de GitLab de s'exécuter normalement, et le résultat
+(succès ou erreur, avec message tronqué) est horodaté dans la table \texttt{activity\_sources},
+consultée par le badge de synchronisation visible dans l'en-tête de l'interface (chapitre 4).
+
+\section{Calcul des indicateurs de charge}
+\par Pour chaque couple (employé, jour), un ensemble de variables est calculé à partir des trois
+sources normalisées :
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{9cm}|}
+\hline
+\textbf{Indicateur} & \textbf{Description} \\ \hline
+Réunions (nombre, durée, types) & Extraits d'Outlook : l'employé apparaît comme organisateur ou
+participant. \\ \hline
+Commits et projets touchés & Extraits de GitLab pour la journée considérée. \\ \hline
+Tâches actives / terminées / prioritaires & Extraites de Jira, en fonction des dates de début et
+de fin des tickets assignés. \\ \hline
+Taux d'activité & Somme pondérée des minutes de réunion, des commits et des tâches actives,
+rapportée à une journée type de 8 heures. \\ \hline
+Taux de dispersion & Nombre de projets actifs (Jira et GitLab confondus) sur la journée. \\ \hline
+\end{tabular}
+\caption{Principaux indicateurs calculés par jour et par employé}
+\end{table}
+
+\subsection{Formule exacte du taux d'activité}
+\par Le taux d'activité journalier d'un employé est calculé selon une pondération forfaitaire qui
+convertit chaque type d'événement en un équivalent-minutes, rapporté à une journée de travail de
+référence de 480 minutes (8 heures) :
+\[
+\text{taux\_activite} = \frac{\text{minutes\_reunions} + \text{nb\_commits} \times 30 +
+\text{taches\_actives} \times 60}{480}
+\]
+\par Ces coefficients forfaitaires (30 minutes par commit, 60 minutes par tâche Jira active)
+constituent une approximation délibérée : un commit isolé ne représente évidemment pas exactement
+une demi-heure de travail, mais cette simplification permet d'obtenir une variable numérique unique
+et comparable entre collaborateurs, plutôt que de tenter d'estimer un temps de développement réel
+qu'aucune des trois sources ne mesure directement. Le \textbf{taux de dispersion} est quant à lui
+simplement la somme du nombre de projets Jira actifs et du nombre de projets GitLab touchés sur la
+journée, sans pondération.
+
+\par Il est important de noter, en toute transparence méthodologique, qu'une seconde formule de
+pondération coexiste dans le code pour un usage différent : les vues agrégées consommées par
+l'assistant ARIA et les tableaux de bord RH (chapitres 6 et 7) utilisent une pondération distincte
+(commit GitLab~=~45 minutes, ticket Jira~=~30 minutes) pour calculer un score de développement
+comparatif entre 0 et 100 :
+\[
+\text{dev\_score} = \min\left(100,\ \frac{\text{nb\_gitlab} \times 3 + \text{nb\_jira} \times 2 +
+\text{nb\_outlook} \times 0{,}5}{6}\right)
+\]
+\par Ces deux formules répondent à des besoins différents — l'une alimente le modèle de
+classification supervisée (variable continue destinée à un algorithme d'apprentissage), l'autre
+produit un score de comparaison lisible directement par un manager — mais leur coexistence
+constitue une dette technique identifiée : une prochaine itération du projet devrait converger vers
+une unique définition du coût-temps d'une activité, partagée par l'ensemble des modules, afin
+d'éviter qu'un même événement ne soit valorisé différemment selon l'écran consulté.
+
+\par Ces indicateurs journaliers sont également agrégés au niveau du mois pour produire une vue
+d'ensemble par équipe (nombre total d'activités, temps estimé, jours actifs), utilisée par les
+tableaux de bord présentés au chapitre suivant.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Niveau} & \textbf{Seuil (minutes/jour)} & \textbf{Équivalent journée de 8h} \\ \hline
+Surchargé (\textit{Overloaded}) & > 528 & > 110~\% \\ \hline
+Charge haute (\textit{High}) & > 360 & > 75~\% \\ \hline
+Normal & 144 -- 360 & 30 -- 75~\% \\ \hline
+Faible (\textit{Low}) & < 144 & < 30~\% \\ \hline
+\end{tabular}
+\caption{Seuils de qualification du niveau de charge quotidien}
+\label{tab:seuils-charge}
+\end{table}
+
+\par Le tableau~\ref{tab:seuils-charge} résume les seuils utilisés pour qualifier un niveau de
+charge à partir de la moyenne quotidienne de minutes d'activité, exprimés en pourcentage d'une
+journée de référence de 480 minutes. Ces seuils sont utilisés de façon cohérente par le moteur
+d'alertes, l'assistant ARIA et les tableaux de bord RH présentés aux chapitres suivants, ce qui
+garantit qu'un même niveau de charge affiché dans des écrans différents corresponde toujours à la
+même réalité chiffrée.
+
+\ScreenshotFigure{0.85}{diag_sequence_indicateurs.png}{Diagramme de séquence du calcul des indicateurs}
+
+\section{Modèle de prédiction par apprentissage automatique}
+\par À partir des indicateurs journaliers, un modèle de classification \textbf{Random Forest}
+(forêt aléatoire d'arbres de décision, bibliothèque scikit-learn) a été entraîné pour prédire le
+niveau de charge d'un employé selon quatre classes : \textit{Overloaded}, \textit{High},
+\textit{Normal} et \textit{Low}. Ce type de modèle d'ensemble, agrégeant les prédictions de
+nombreux arbres de décision entraînés sur des sous-échantillons aléatoires des données, a été
+retenu pour sa capacité à modéliser des interactions non linéaires entre les indicateurs (par
+exemple, un nombre élevé de réunions n'est problématique que combiné à une faible contribution au
+développement) tout en restant robuste au surapprentissage et peu sensible au réglage fin des
+hyperparamètres. Le
+modèle a été entraîné hors ligne (dans un environnement Google Colab) puis exporté sous la forme
+d'un unique fichier \texttt{workload\_model.pkl}, chargé au démarrage du backend via la bibliothèque
+\texttt{joblib} et conservé en mémoire (mise en cache à l'aide d'un décorateur
+\texttt{lru\_cache}) pour éviter toute relecture disque à chaque requête de prédiction. Ce fichier
+n'est pas un simple estimateur brut : il regroupe dans une même structure le modèle entraîné,
+l'encodeur des étiquettes de classe (\texttt{LabelEncoder} de scikit-learn, qui convertit les
+libellés textuels en entiers pour l'entraînement puis inversement pour la restitution) et la liste
+ordonnée des caractéristiques attendues en entrée, ce qui garantit que les colonnes soumises au
+modèle en production sont toujours dans le même ordre que lors de l'entraînement.
+
+\subsection{Préparation des données et les quatorze caractéristiques}
+\par L'entraînement s'appuie sur quatorze caractéristiques (\textit{features}) numériques calculées
+pour chaque couple (employé, jour), résumées dans le tableau~\ref{tab:features-ml}. Les données sont
+réparties entre un jeu d'entraînement et un jeu de test, ce dernier servant uniquement à
+l'évaluation finale du modèle, jamais à son ajustement.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{8.5cm}|}
+\hline
+\textbf{\#} & \textbf{Caractéristique} \\ \hline
+1--3 & Nombre de réunions, durée totale en minutes, nombre de types de réunion distincts \\ \hline
+4--5 & Nombre de commits GitLab, nombre de projets GitLab distincts touchés \\ \hline
+6--9 & Tâches Jira actives, terminées, prioritaires (haute/critique), nombre de projets Jira
+actifs \\ \hline
+10--11 & Taux d'activité, taux de dispersion (formules détaillées ci-dessus) \\ \hline
+12--14 & Jour de la semaine, indicateur binaire « lundi », indicateur binaire « vendredi » \\
+\hline
+\end{tabular}
+\caption{Les quatorze caractéristiques utilisées par le modèle de prédiction}
+\label{tab:features-ml}
+\end{table}
+
+\par L'inclusion du jour de la semaine et de deux indicateurs binaires ciblant spécifiquement le
+lundi et le vendredi répond à une observation empirique classique en gestion de projet logiciel : la
+distribution de la charge n'est pas uniforme sur la semaine (réunions de lancement de sprint
+généralement en début de semaine, clôtures et démonstrations en fin de semaine), et fournir cette
+information explicitement au modèle plutôt que de la laisser implicite dans les seules variables
+d'activité améliore sa capacité à distinguer une charge élevée normale (par exemple, un pic de
+réunions un lundi de planification) d'une charge élevée anormale.
+
+\subsection{Évaluation du modèle}
+\par Le modèle retenu est évalué selon plusieurs métriques standards de classification :
+l'\textbf{exactitude} globale (\textit{accuracy}), ainsi que la \textbf{précision} et le
+\textbf{rappel} par classe, une attention particulière étant portée à la classe
+\textit{Overloaded} : un faux négatif sur cette classe (un employé réellement surchargé mais
+classé « Normal ») a un coût opérationnel plus élevé qu'un faux positif. Sur le jeu de données
+actuel, le modèle atteint une exactitude et un score F1 supérieurs à 99~\%. Ce résultat, obtenu sur
+des étiquettes générées par règle plutôt que par observation terrain, reste \textbf{à confirmer sur
+des données de charge réelles collectées en production} avant toute généralisation — une
+performance quasi parfaite sur des étiquettes elles-mêmes dérivées d'une formule déterministe est
+attendue (le modèle apprend alors essentiellement l'inverse de la formule qui a produit
+l'étiquette), et ne doit pas être interprétée comme une preuve de la capacité du modèle à prédire
+une charge « ressentie » réelle, question qui ne pourra être tranchée qu'après une phase de
+collecte de retours terrain, évoquée dans les perspectives de la conclusion générale.
+
+\ScreenshotFigure{0.6}{confusion_matrix.png}{Matrice de confusion du modèle de prédiction de charge}
+
+\subsection{Utilisation du modèle en production}
+\par Pour un employé et une date donnés, le service de prédiction :
+\begin{enumerate}
+\item calcule les quatorze indicateurs journaliers décrits ci-dessus à partir des trois sources ;
+\item réordonne ces indicateurs dans une structure tabulaire (\texttt{DataFrame} pandas à une seule
+ligne) selon l'ordre des colonnes appris à l'entraînement ;
+\item soumet cette ligne au modèle entraîné via ses méthodes \texttt{predict} (classe la plus
+probable) et \texttt{predict\_proba} (probabilité de chacune des quatre classes) ;
+\item renvoie le label prédit (après inversion de l'encodage numérique vers le libellé textuel), le
+niveau de confiance (probabilité maximale, exprimée en pourcentage arrondi), ainsi que le détail des
+probabilités par classe.
+\end{enumerate}
+\par Cette prédiction est également disponible pour l'ensemble d'une équipe sur une journée donnée :
+le service parcourt alors chaque employé actif de l'équipe (ou de l'organisation entière), effectue
+la prédiction individuellement, et isole toute erreur éventuelle sur un employé (par exemple, un
+profil sans aucune trace d'activité ce jour-là) sans interrompre le traitement des autres membres,
+ce qui permet aux managers d'obtenir en un seul appel une vue synthétique du niveau de charge de
+leurs collaborateurs, triée par niveau de sévérité décroissant.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.5\textwidth]{images/screenshot_prediction_ia.png}
+\caption{Panneau de prédiction IA de charge pour un employé}
+\label{fig:prediction-ia}
+\end{figure}
+
+\par La figure~\ref{fig:prediction-ia} montre le panneau de prédiction affiché dans l'interface pour
+un employé et une journée donnés : le niveau de charge prédit (« Normal », confiance de 70~\% dans
+cet exemple) est accompagné de la répartition de probabilité sur les quatre classes et des
+indicateurs bruts ayant servi au calcul (réunions, temps en réunion, commits, tâches actives,
+tâches prioritaires, taux d'activité).
+
+\section{Points d'accès de l'API d'indicateurs et de prédiction}
+\par Le tableau~\ref{tab:endpoints-indicateurs} liste l'ensemble des endpoints exposés par ce
+module, avec leurs principaux paramètres. Les endpoints \texttt{/ai/*} sont montés sous le préfixe
+\texttt{/ai} défini dans le point d'entrée de l'application (\texttt{main.py}).
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{7cm}|}
+\hline
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description} \\ \hline
+POST & \texttt{/ai/daily-report/predict} & Prédit le niveau de charge d'un employé pour une date
+donnée (\textit{body} : employé, date). \\ \hline
+POST & \texttt{/ai/daily-report/stream} & Diffuse un rapport managérial en langage naturel fondé
+sur la prédiction précédente. \\ \hline
+GET & \texttt{/ai/daily-report/team} & Prédit le niveau de charge de toute une équipe pour une
+date donnée (\textit{query} : \texttt{target\_date}, \texttt{team} optionnel). \\ \hline
+GET & \texttt{/ai/csv-overview} & Retourne les statistiques mensuelles de tous les employés
+actifs (\textit{query} : \texttt{month} optionnel). \\ \hline
+GET & \texttt{/ai/csv-comparison} & Compare les statistiques d'un employé entre deux mois
+(\textit{query} : \texttt{member}, \texttt{month1}, \texttt{month2}). \\ \hline
+GET & \texttt{/ai/employees} & Liste les employés du référentiel, filtrable par équipe. \\
+\hline
+GET & \texttt{/ai/teams} & Liste triée des équipes distinctes du référentiel. \\ \hline
+\end{tabular}
+\caption{Endpoints du module d'indicateurs et de prédiction}
+\label{tab:endpoints-indicateurs}
+\end{table}
+
+\par Le tableau~\ref{tab:endpoints-indicateurs} regroupe l'ensemble des endpoints exposés par ce
+module. On y retrouve la même distinction que dans le reste de la plateforme entre les opérations de
+calcul individuel (prédiction pour un employé) et les opérations d'agrégation (vue d'équipe,
+comparaison entre deux mois), toutes deux reposant sur le même service de calcul des indicateurs
+sous-jacent.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+\par Ce chapitre a présenté le pipeline d'ingestion des données, les formules exactes du moteur
+d'indicateurs, et le modèle de Machine Learning qui constituent le cœur analytique de la
+plateforme. Le chapitre suivant montre comment ces indicateurs sont exploités dans les tableaux de
+bord RH et le système d'alertes.

@@ -1,0 +1,228 @@
+\chapter{Cadre Général du Projet}
+\phantomsection
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+\par Ce chapitre présente le cadre général du projet. Il commence par une présentation de
+l'organisme d'accueil, puis expose le contexte, la problématique et les objectifs à l'origine du
+projet, avant de détailler le périmètre fonctionnel du MVP et la méthodologie de travail adoptée
+pour sa réalisation.
+
+\section{Présentation de l'organisme d'accueil}
+\par Cette section présente l'entreprise qui a accueilli ce stage de fin d'études, son domaine
+d'activité ainsi que son positionnement.
+
+\subsection{Vermeg}
+\par \textbf{Vermeg} est un éditeur de logiciels fondé en 1993 à Tunis, spécialisé dans les
+solutions technologiques pour le secteur financier, en particulier l'assurance, la gestion d'actifs
+et la banque de détail. L'entreprise se présente comme un acteur de référence sur son marché, avec
+une présence dans plus de 40 pays, plus de 160 clients institutionnels et une part significative de
+ses effectifs (environ 30~\%) affectée à la recherche et développement — un positionnement qui
+explique la présence, au sein même de l'entreprise, d'équipes internes dédiées à l'outillage et à
+la productivité du développement logiciel, plutôt que la seule livraison de projets clients.
+L'entreprise conçoit des plateformes logicielles utilisées par des institutions financières à
+l'international, et dispose de plusieurs centres de développement, dont celui qui a accueilli ce
+stage de fin d'études, encadré par M. Tarek Guermazi.
+
+\ScreenshotFigure{0.5}{vermeg_logo.png}{Logo de Vermeg}
+
+\subsection{Domaines d'activité}
+\par Vermeg structure son offre autour de plusieurs grands domaines, parmi lesquels :
+\begin{itemize}
+\item[$\bullet$] \textbf{Solutions pour l'assurance} : gestion de contrats, sinistres et
+distribution pour les compagnies d'assurance.
+\item[$\bullet$] \textbf{Solutions pour la gestion d'actifs} : outils de gestion de fonds et de
+portefeuilles pour les gestionnaires d'actifs.
+\item[$\bullet$] \textbf{Solutions bancaires} : plateformes pour la banque de détail et les
+services financiers numériques.
+\end{itemize}
+\par Ces trois domaines partagent une même contrainte : la criticité des systèmes livrés impose des
+cycles de développement rigoureux, avec des équipes pluridisciplinaires (développement, qualité,
+architecture, sécurité) dont la charge de travail doit être pilotée avec une visibilité fine, faute
+de quoi les risques de retard ou de non-qualité sur des systèmes financiers réglementés augmentent
+significativement. C'est ce contexte métier qui motive, en interne, l'intérêt pour un outil de
+pilotage de la charge fondé sur des données objectives plutôt que sur un reporting déclaratif.
+
+\subsection{Équipe d'accueil et positionnement du stage}
+\par C'est au sein d'une équipe technique interne, chargée notamment de l'outillage et de la
+productivité des équipes de développement, que ce projet a été réalisé. Cette équipe n'intervient
+pas directement sur les produits vendus aux clients de Vermeg ; son rôle est de développer et de
+maintenir des outils internes destinés aux équipes de développement elles-mêmes, ce qui a orienté
+plusieurs choix de ce projet vers la simplicité opérationnelle et la facilité de maintenance plutôt
+que vers l'exhaustivité fonctionnelle immédiate — une plateforme interne insuffisamment fiable ou
+trop complexe à maintenir aurait plus de chances d'être abandonnée par ses utilisateurs qu'un
+produit commercial à fort enjeu contractuel.
+
+\section{Contexte et problématique}
+\par Au sein des équipes IT de l'entreprise, la performance opérationnelle repose largement sur une
+gestion efficace de la charge des ressources : jours-homme, compétences mobilisées, disponibilité
+réelle. Ce pilotage repose encore majoritairement sur des mécanismes déclaratifs (timesheets,
+reporting manuel), qui présentent plusieurs limites :
+\begin{itemize}
+\item[$\bullet$] un \textbf{manque de fiabilité} des données saisies a posteriori par les
+collaborateurs eux-mêmes ;
+\item[$\bullet$] une \textbf{absence de vision en temps réel} de la charge réelle des équipes ;
+\item[$\bullet$] une \textbf{faible capacité d'anticipation} des situations de surcharge ou de
+sous-activité, détectées trop tardivement.
+\end{itemize}
+\par Parallèlement, les collaborateurs utilisent quotidiennement des outils numériques — Jira pour
+les tâches, GitLab pour le code, Outlook pour les réunions — qui génèrent, sans effort déclaratif
+supplémentaire, des \textbf{traces d'activité objectives}. Aujourd'hui, ces traces restent
+dispersées et ne sont exploitées par aucun outil central : répondre à une question simple comme
+« quels sont les collaborateurs les plus sollicités ce mois-ci ? » nécessite une extraction et un
+croisement manuels de données provenant de plusieurs systèmes indépendants.
+
+\par Cette problématique se décline en réalité en deux questions distinctes, que ce projet traite
+successivement. La première est technique : comment exploiter, de façon fiable et automatisée, des
+traces numériques hétérogènes provenant de systèmes qui n'ont pas été conçus pour interopérer entre
+eux (format de dates différents, identifiants d'utilisateur non harmonisés entre Jira, GitLab et
+Outlook, granularités temporelles distinctes) ? La seconde est décisionnelle : une fois ces traces
+unifiées, comment les transformer en un signal directement actionnable pour un manager, qui n'a ni
+le temps ni nécessairement l'expertise statistique pour interpréter un tableau brut d'indicateurs
+bruts ? La réponse à la première question conditionne directement la crédibilité de la réponse à la
+seconde : un indicateur de charge, quelle que soit la qualité de sa restitution visuelle, n'a de
+valeur que si les données sources dont il est dérivé sont elles-mêmes fiables et à jour.
+
+\section{Objectifs du projet}
+\par L'objectif principal du projet est de concevoir et implémenter un prototype fonctionnel
+(\textbf{MVP}) capable de :
+\begin{itemize}
+\item[$\bullet$] collecter automatiquement des traces numériques issues d'outils collaboratifs ;
+\item[$\bullet$] transformer ces données en indicateurs de charge objectifs ;
+\item[$\bullet$] fournir une visualisation claire de la charge par ressource, par projet et par
+équipe ;
+\item[$\bullet$] intégrer une première brique d'intelligence artificielle pour l'aide à la décision
+managériale.
+\end{itemize}
+
+\section{Périmètre fonctionnel du MVP}
+\par Le périmètre du MVP couvre quatre axes fonctionnels.
+
+\subsection{Collecte des données}
+\par Un mécanisme de collecte automatique a été mis en place à partir de trois sources numériques :
+\textbf{Jira} (tâches et tickets), \textbf{GitLab} (commits et contributions par projet) et
+\textbf{Outlook} (réunions, durées, participants) — soit une source de plus que le minimum de deux
+exigé par le cahier des charges. Les données extraites sont normalisées et stockées de façon
+structurée, avec une pseudonymisation par nom d'utilisateur.
+
+\subsection{Modélisation et traitement des données}
+\par Un modèle de données unifié (ressource, activité, temps, projet) permet de normaliser les
+données issues des trois sources hétérogènes et de les préparer pour le calcul des indicateurs.
+
+\subsection{Calcul des indicateurs de pilotage de la charge}
+\par Le MVP produit un socle d'indicateurs objectifs :
+\begin{itemize}
+\item[$\bullet$] \textbf{Taux d'activité} : volume d'activité détectée (minutes de réunion,
+équivalent-minutes des commits et des tâches actives) rapporté au temps ouvré d'une journée type de
+8 heures ;
+\item[$\bullet$] \textbf{Charge par projet} : répartition de l'activité entre les différents
+projets ;
+\item[$\bullet$] \textbf{Taux de dispersion} : nombre de projets actifs par ressource, toutes
+sources confondues ;
+\item[$\bullet$] \textbf{Disponibilité estimée} : part de temps non affectée à une activité tracée.
+\end{itemize}
+\par Ces indicateurs sont complétés par un modèle de \textbf{Machine Learning} (Random Forest) qui prédit
+un niveau de charge quotidien (faible, normal, élevé, surchargé) pour chaque collaborateur, à
+partir de quatorze caractéristiques dérivées de ces mêmes indicateurs. Les formules exactes de
+calcul, ainsi que le détail complet des quatorze caractéristiques utilisées par le modèle, sont
+présentées au chapitre 5.
+
+\subsection{Visualisation et interface utilisateur}
+\par Une interface web permet de visualiser la charge par ressource et par projet, d'identifier les
+situations de surcharge ou de sous-activité, et de consulter des tableaux de bord synthétiques
+orientés \textbf{aide à la décision}, et non reporting administratif.
+
+\section{Méthodologie de travail}
+\par Le développement du projet a suivi une démarche itérative et incrémentale, organisée autour de
+modules fonctionnels livrés progressivement : authentification et accès, ingestion et calcul des
+indicateurs, tableaux de bord RH, puis assistant IA. Chaque module a fait l'objet d'une phase
+d'analyse, de conception, d'implémentation et de test avant son intégration à la plateforme, avec
+des points de synchronisation réguliers avec l'encadrant de stage pour valider les orientations
+prises. Cette démarche se distingue d'un cycle en cascade classique par le fait que chaque module,
+une fois livré, était immédiatement utilisable de façon autonome (par exemple, le calendrier
+d'activité était consultable avant même que le moteur d'alertes ne soit implémenté), ce qui a permis
+de recueillir des retours de l'encadrant sur des fonctionnalités concrètes plutôt que sur des
+spécifications abstraites.
+
+\subsection{Planning du stage}
+\par Le stage, d'une durée de six mois, a été découpé en quatre phases successives, résumées dans le
+tableau~\ref{tab:planning}.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{7.5cm}|}
+\hline
+\textbf{Phase} & \textbf{Période} & \textbf{Objectifs principaux} \\ \hline
+Cadrage & Février -- Mars & Analyse du contexte, étude de l'existant, spécification des besoins
+fonctionnels et non fonctionnels, choix de l'architecture et des technologies. \\ \hline
+Conception & Avril -- Mai & Modélisation des cas d'utilisation et des données, mise en place du
+squelette backend/frontend, implémentation de l'authentification et de l'ingestion des trois
+sources de données. \\ \hline
+Intégration & Juin -- Juillet & Implémentation du moteur d'indicateurs, entraînement du modèle de
+prédiction de charge, développement des tableaux de bord RH, du moteur d'alertes et de l'assistant
+conversationnel ARIA. \\ \hline
+Stabilisation & Août & Tests fonctionnels de bout en bout, correction des anomalies détectées,
+finalisation de l'interface (animations, page de connexion), rédaction du rapport et préparation de
+la soutenance. \\ \hline
+\end{tabular}
+\caption{Planning des quatre phases du stage}
+\label{tab:planning}
+\end{table}
+
+\par Ce découpage en quatre phases n'a pas empêché des allers-retours entre phases : plusieurs
+ajustements de l'architecture initiale ont eu lieu pendant la phase d'intégration, notamment le
+passage d'une ingestion directe des API sources vers un pipeline de synchronisation basé sur des
+fichiers CSV intermédiaires, décision motivée par la nécessité de disposer d'une source de vérité
+unique partagée par le calcul des indicateurs, le modèle de Machine Learning et l'assistant
+conversationnel (détaillée au chapitre 5).
+
+\subsection{Gestion des risques}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|p{3.6cm}|p{5.2cm}|p{4.4cm}|}
+\hline
+\textbf{Risque} & \textbf{Mitigation} & \textbf{Issue} \\ \hline
+Indisponibilité ou quotas restrictifs des API Jira / GitLab / Outlook en environnement
+d'entreprise & Génération de jeux de données synthétiques réalistes (scripts \texttt{scripts/seed\_*.py})
+permettant de développer et tester sans dépendre en permanence des API réelles & Risque maîtrisé :
+le développement a pu continuer indépendamment de la disponibilité des API sources \\ \hline
+Dérive de périmètre (\textit{scope creep}) vers un outil de reporting exhaustif plutôt qu'un MVP
+orienté décision & Priorisation stricte des quatre axes fonctionnels définis en phase de cadrage,
+arbitrage régulier avec l'encadrant professionnel & Périmètre respecté, fonctionnalités
+complémentaires (recherche, tâches manuelles) ajoutées sans remettre en cause le cœur analytique \\
+\hline
+Confidentialité des données de charge individuelle des collaborateurs & Choix d'une exécution
+locale du modèle de langage (Ollama) plutôt qu'un appel à une API d'IA générative externe &
+Risque supprimé par construction : aucune donnée ne transite vers un service tiers \\ \hline
+Manque de données historiques suffisantes pour entraîner un modèle de prédiction fiable &
+Génération d'un historique de données synthétiques sur plusieurs mois, avec des motifs de charge
+réalistes (pics de fin de sprint, creux de congés) & Risque partiellement maîtrisé : le modèle
+atteint de bonnes métriques sur ces données, mais sa généralisation à des données réelles de
+production reste à valider (voir chapitre 8) \\ \hline
+\end{tabular}
+\caption{Principaux risques identifiés et stratégies de mitigation}
+\label{tab:risques}
+\end{table}
+
+\par Le tableau~\ref{tab:risques} présente les principaux risques identifiés en début de projet et
+suivis tout au long du stage, la stratégie de mitigation retenue pour chacun, et l'issue constatée
+en fin de projet. Ces risques ont été revus à chaque point de synchronisation avec l'encadrant
+professionnel, ce qui a permis d'ajuster la mitigation lorsque le contexte l'exigeait — par exemple
+en renforçant la génération de données synthétiques lorsque l'accès aux API réelles s'est révélé
+plus restrictif que prévu en début de stage.
+
+\section{Environnement technologique}
+\par La plateforme repose sur un backend Python, développé avec le framework \textbf{FastAPI} et
+l'ORM \textbf{SQLAlchemy} pour la persistance des données. Le modèle de prédiction de charge est
+entraîné avec \textbf{scikit-learn} (Random Forest) et exploité via \textbf{pandas} pour le traitement des données
+issues des trois sources. L'assistant conversationnel s'appuie sur un modèle de langage
+(\textbf{Llama 3.2}) exécuté localement grâce à \textbf{Ollama}. Le frontend est développé en
+\textbf{React} avec \textbf{Vite} comme outil de build. Ces choix technologiques et l'architecture
+globale qui en découle sont détaillés au chapitre 3, après l'état de l'art présenté au chapitre 2.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+\par Ce chapitre a présenté le cadre général du projet : l'organisme d'accueil, la problématique de
+fragmentation des outils de suivi d'activité, les objectifs et le périmètre du MVP. Le chapitre
+suivant pose le cadre théorique et l'état de l'art du projet, avant que le chapitre 3 ne détaille
+l'analyse des besoins et l'architecture technique retenue pour cette plateforme.

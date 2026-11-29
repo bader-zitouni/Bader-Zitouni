@@ -1,0 +1,202 @@
+\chapter{Tests, Validation et Déploiement}
+\phantomsection
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+\par Ce dernier chapitre présente la stratégie de tests adoptée pour valider la plateforme, la
+validation de bout en bout du modèle de prédiction de charge, les modalités de déploiement de la
+solution, un examen des aspects de sécurité applicative, ainsi que les limites actuelles du
+prototype et les contraintes qui en découlent.
+
+\section{Stratégie de tests}
+\par La validation du projet combine deux niveaux de tests :
+\begin{itemize}
+\item[$\bullet$] des \textbf{tests unitaires}, portant sur les fonctions de calcul des services
+(calcul des indicateurs, formule de score, règles du moteur d'alertes, inférence de la timeline),
+afin de garantir que ces fonctions déterministes produisent le résultat attendu pour des jeux de
+données connus ;
+\item[$\bullet$] des \textbf{tests fonctionnels manuels}, menés sur l'interface complète, afin de
+valider les parcours utilisateurs de bout en bout (connexion, consultation du calendrier,
+prédiction de charge, consultation des alertes, conversation avec ARIA).
+\end{itemize}
+\par Les fonctions de calcul des indicateurs et le moteur d'alertes se prêtent particulièrement
+bien aux tests unitaires car ils sont \textbf{déterministes} : à jeu de données identique, le
+résultat attendu est toujours le même, contrairement aux réponses générées par le modèle de
+langage, dont la nature intrinsèquement variable rend un test unitaire classique (assertion
+d'égalité stricte) inadapté. Pour ces composants génératifs, la validation adoptée est davantage
+qualitative : vérifier que le contenu attendu (un chiffre présent dans le contexte fourni) apparaît
+bien dans la réponse produite, plutôt que de comparer la réponse à un texte de référence figé.
+
+\subsection{Organisation des tests}
+\par Un script de test dédié (\texttt{scripts/test\_day\_timeline.py}) valide spécifiquement le
+moteur de reconstruction de la timeline journalière décrit au chapitre 7, en construisant des jeux
+d'événements synthétiques couvrant les cas limites de l'algorithme : une journée sans aucune trace
+(qui doit produire un unique segment inactif couvrant toute la plage 9h-18h), une journée avec des
+événements très rapprochés (qui ne doivent générer aucun segment prédit intermédiaire, conformément
+à la règle de fusion sous le seuil de quinze minutes), et une journée se terminant bien avant dix-huit
+heures (qui doit produire un segment de fin de journée). Cette approche par cas limites, plutôt que
+par un unique scénario « heureux », permet de vérifier que les seuils numériques du moteur (quinze
+et trente minutes) sont appliqués correctement aux bornes exactes, un point sujet à des erreurs
+d'inégalité stricte ou large facilement introduites lors de l'implémentation.
+
+\section{Scénarios de test}
+\par Le tableau~\ref{tab:scenarios-test} présente une sélection élargie de scénarios de test
+couvrant les principaux modules de la plateforme, du contrôle d'accès au moteur d'alertes.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|p{3.4cm}|p{4.6cm}|p{5.5cm}|}
+\hline
+\textbf{Scénario} & \textbf{Entrée} & \textbf{Résultat attendu} \\ \hline
+Connexion avec email non autorisé & Adresse email différente du compte manager configuré &
+Réponse HTTP 403, accès refusé \\ \hline
+Connexion avec email au format invalide & Chaîne sans « @ » & Réponse HTTP 422, message d'erreur
+de validation \\ \hline
+Connexion avec jeton expiré & Jeton JWT dont la date \texttt{exp} est dépassée & \texttt{/auth/me}
+retourne une absence d'utilisateur, sans lever d'exception non gérée \\ \hline
+Calcul du taux d'activité & Journée avec 2 réunions (90 min), 3 commits, 1 tâche active &
+$(90 + 3 \times 30 + 1 \times 60) / 480 = 0{,}5$, conforme à la formule pondérée documentée \\
+\hline
+Détection d'une surcharge de réunions & Employé avec plus de 160 min de réunion/jour en moyenne &
+Alerte de sévérité « critique » générée \\ \hline
+Détection d'une inactivité développeur & Employé avec 0 contribution Jira/GitLab et 20 réunions ou
+plus dans le mois & Alerte « inactivité développeur » de sévérité élevée \\ \hline
+Absence d'alerte pour activité normale & Employé avec charge dans la plage normale &
+Aucune alerte générée pour cet employé \\ \hline
+Timeline sans aucune trace & Journée sans événement Jira, GitLab ni Outlook & Un unique segment de
+type \textit{idle} couvrant 9h-18h \\ \hline
+Fusion de segments proches & Deux événements séparés de moins de 15 minutes & Aucun segment prédit
+généré entre les deux événements \\ \hline
+Réponse ARIA sans donnée disponible & Question portant sur un employé inexistant & Réponse
+indiquant l'absence de donnée, sans invention de chiffres \\ \hline
+Création d'une tâche manuelle avec priorité invalide & \texttt{priority: "urgentissime"} & Réponse
+HTTP 422, la valeur ne correspondant à aucune des quatre priorités acceptées \\ \hline
+\end{tabular}
+\caption{Extrait élargi des scénarios de test exécutés}
+\label{tab:scenarios-test}
+\end{table}
+
+\par Le tableau~\ref{tab:scenarios-test} couvre volontairement des cas limites plutôt que des cas
+« heureux » uniquement (jeton expiré, priorité invalide, absence totale de trace), car ce sont
+précisément ces cas limites qui révèlent le plus souvent les erreurs d'implémentation dans un
+pipeline reposant sur des seuils numériques et des validations de format.
+
+\section{Validation du modèle de prédiction}
+\par Au-delà des métriques de classification présentées au chapitre 5 (exactitude, précision et
+rappel par classe, toutes supérieures à 99~\% sur le jeu de données actuel), le modèle a fait
+l'objet d'une validation de cohérence métier : les prédictions ont été confrontées à des cas connus
+(par exemple une semaine de forte activité coïncidant avec une échéance de projet), afin de
+vérifier que le niveau de charge prédit correspondait à l'intuition d'un manager familier de
+l'équipe. Cette étape, bien que qualitative, est essentielle pour un indicateur destiné à appuyer
+une décision managériale : un modèle statistiquement performant mais dont les résultats semblent
+incohérents aux yeux des managers ne serait pas adopté en pratique, quelle que soit la qualité de
+ses métriques académiques.
+
+\par Cette validation de cohérence métier a également permis de mettre en évidence la limite
+méthodologique déjà signalée au chapitre 5 : les étiquettes utilisées pour l'entraînement du modèle
+sont elles-mêmes dérivées d'une règle déterministe sur les mêmes indicateurs que ceux fournis en
+entrée. Le modèle apprend donc, dans une large mesure, à retrouver la règle qui a produit
+l'étiquette plutôt qu'une relation cachée et non triviale entre les données brutes et un niveau de
+charge observé indépendamment. Cette situation, fréquente lors du prototypage d'un modèle supervisé
+en l'absence d'historique de vérité terrain, n'invalide pas la démarche : elle démontre que le
+pipeline de bout en bout (extraction des caractéristiques, entraînement, sérialisation, inférence en
+production) fonctionne correctement, ce qui est la condition nécessaire avant de pouvoir, dans une
+itération future, réentraîner ce même pipeline sur des étiquettes réellement observées.
+
+\section{Déploiement}
+\par Le backend est exposé via un serveur ASGI (Uvicorn) et le frontend est servi par l'outil de
+build Vite. La configuration sensible (adresse du manager autorisé, clés et chemins d'accès aux
+données, jetons d'API des sources externes, clé de signature JWT) est externalisée dans des
+variables d'environnement, ce qui permet de faire évoluer le déploiement sans modifier le code
+source, conformément à l'un des principes des applications dites \textit{cloud-native}. Le modèle
+de langage utilisé par ARIA et par le calendrier intelligent est exécuté localement via Ollama, ce
+qui évite toute dépendance à un fournisseur d'IA externe et garantit que les données de l'entreprise
+ne quittent pas l'infrastructure locale.
+
+\ScreenshotFigure{0.85}{diag_deploiement.png}{Diagramme de déploiement de la plateforme}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|p{8.5cm}|}
+\hline
+\textbf{Composant} & \textbf{Environnement d'exécution} \\ \hline
+API backend (FastAPI) & Serveur ASGI Uvicorn, variables d'environnement pour la configuration. \\
+\hline
+Frontend (React) & Servi en développement par Vite ; \textit{build} statique en production. \\
+\hline
+Base applicative & SQLite en développement (fichier local), compatible PostgreSQL en production
+via la même couche SQLAlchemy. \\ \hline
+Modèle de charge (.pkl) & Entraîné hors ligne (Google Colab), chargé en mémoire au démarrage du
+backend via joblib et mis en cache. \\ \hline
+Synchronisation périodique & APScheduler (\textit{BackgroundScheduler}), cycle complet toutes les
+dix minutes par défaut. \\ \hline
+LLM conversationnel & Exécuté localement via Ollama (\texttt{llama3.2:3b} ou \texttt{1b}), aucun
+appel réseau externe. \\ \hline
+Données sources & Fichiers CSV synchronisés depuis Jira, GitLab et Outlook (dossier
+\texttt{datasets/}). \\ \hline
+\end{tabular}
+\caption{Environnement de déploiement par composant}
+\end{table}
+
+\par Le tableau ci-dessus résume l'environnement d'exécution de chaque composant de la plateforme.
+Aucun de ces composants ne dépend d'un service cloud payant ou d'une infrastructure spécifique : la
+plateforme peut être déployée intégralement sur une machine unique, ce qui simplifie sa mise en
+œuvre pour un usage interne à l'échelle d'une ou plusieurs équipes.
+
+\section{Sécurité applicative}
+\par Plusieurs mesures de sécurité ont été appliquées de façon transversale au projet, dans l'esprit
+des recommandations générales de l'OWASP pour les applications web~\cite{owasp-top10} :
+\begin{itemize}
+\item[$\bullet$] toute validation effectuée côté client (format d'email, valeurs de priorité ou de
+statut d'une tâche) est systématiquement revalidée côté serveur, sans exception, car un appel
+direct à l'API contournerait entièrement une validation qui ne serait faite que dans le navigateur ;
+\item[$\bullet$] les secrets de configuration (jetons d'API, clé de signature JWT) sont
+externalisés dans des variables d'environnement plutôt que codés en dur dans le dépôt source, à
+l'exception d'une valeur de repli de développement pour la clé JWT, signalée comme point de
+vigilance au chapitre 4 ;
+\item[$\bullet$] l'endpoint de configuration des connecteurs (\texttt{/traces/config}) retourne
+explicitement la présence ou l'absence de chaque identifiant, jamais sa valeur, afin de permettre le
+diagnostic d'une intégration sans exposer de secret dans une réponse HTTP ;
+\item[$\bullet$] le choix d'une exécution locale du modèle de langage élimine par construction tout
+risque de fuite de données de charge individuelle vers un service tiers, un risque qui existerait
+structurellement avec l'usage d'une API d'IA générative externe.
+\end{itemize}
+\par Cette liste ne constitue pas un audit de sécurité formel — un exercice hors du périmètre de ce
+projet de fin d'études — mais reflète les principes appliqués de façon cohérente tout au long du
+développement. Un audit de sécurité complet, notamment sur la gestion des secrets en environnement
+de production et sur une éventuelle extension à une gestion multi-utilisateurs avec des rôles
+différenciés, constitue une étape recommandée avant toute mise en production à l'échelle de
+l'organisation.
+
+\section{Limites et contraintes actuelles}
+\par Ce prototype présente des limites assumées, cohérentes avec son statut de MVP :
+\begin{itemize}
+\item[$\bullet$] l'authentification est volontairement simplifiée à un unique compte manager, sans
+gestion multi-utilisateurs ni rôles différenciés ;
+\item[$\bullet$] l'ingestion des données repose sur des fichiers CSV synchronisés périodiquement
+(toutes les dix minutes par défaut), plutôt que sur une connexion en temps réel aux API sources ou
+sur un mécanisme de type \textit{webhook} qui notifierait la plateforme immédiatement à chaque
+nouvel événement ;
+\item[$\bullet$] le modèle de Machine Learning est entraîné sur des étiquettes générées par règle
+plutôt que sur des observations de charge réelle validées par les managers, et sur un historique de
+données encore limité ; ses excellentes métriques de classification devront être confirmées sur des
+données de production avant toute généralisation ;
+\item[$\bullet$] deux formules de pondération temporelle distinctes coexistent selon le module
+consulté (le modèle de prédiction d'une part, les vues agrégées et l'assistant ARIA d'autre part),
+une dette technique identifiée au chapitre 5 qui devra être résolue par une convergence vers une
+définition unique du coût-temps d'une activité ;
+\item[$\bullet$] la source Microsoft Teams, mentionnée dans le cahier des charges comme source
+optionnelle, n'a pas été intégrée dans cette version ;
+\item[$\bullet$] la classification d'intention de l'assistant ARIA repose sur une reconnaissance de
+mots-clés plutôt que sur une compréhension sémantique complète de la question, ce qui peut conduire
+à une classification imprécise sur des formulations inhabituelles ou ambiguës.
+\end{itemize}
+\par Ces limites sont directement reprises dans les perspectives d'évolution de la conclusion
+générale.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+\par Ce chapitre a présenté la stratégie de validation de la plateforme, les modalités de son
+déploiement, les principes de sécurité applicative retenus, ainsi que ses limites actuelles.
+L'ensemble des chapitres précédents couvre le cycle complet du projet, de la problématique initiale
+jusqu'à une plateforme fonctionnelle, testée et déployée, répondant aux objectifs fixés dans le
+cahier des charges.

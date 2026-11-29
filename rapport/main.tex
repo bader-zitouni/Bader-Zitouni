@@ -1,0 +1,295 @@
+\documentclass[a4paper,12pt,oneside]{report}
+
+%------------------------------------------------packages
+%% pour la numération des sous sous sections
+\setcounter{tocdepth}{3}
+\setcounter{secnumdepth}{3}
+\usepackage{tikz}
+\usepackage{tikzpagenodes}
+\usetikzlibrary{calc, shapes.geometric, shapes.misc, fit, positioning, arrows.meta}
+\usepackage{wrapfig}
+%icons
+\usepackage{fontawesome}
+\usepackage{qrcode}
+%\usepackage{pst-barcode} % Package pour générer des QR codes
+%\usepackage{auto-pst-pdf} % Nécessaire si vous compilez avec pdflatex
+\usepackage{tcolorbox}
+\usepackage{pifont}
+\usepackage{lipsum}
+% for hyperlinks (tocloc..)
+\usepackage{hyperref}
+\hypersetup{%
+colorlinks=true,
+linkcolor=black,
+citecolor=black,
+urlcolor=blue}
+\usepackage{float}
+\usepackage{pdfpages} % pour insérer les pages PDF officielles (garde, signatures, dos de couverture)
+\usepackage[hypcap=false]{caption}
+\usepackage{placeins}
+\usepackage[square, numbers, comma, sort&compress]{natbib}
+\usepackage[french]{babel}
+\usepackage{array,multirow,makecell}
+\usepackage{setspace}
+\usepackage{bibtopic}
+\usepackage{ulem}
+\usepackage[utf8]{inputenc}
+\usepackage[noprefix]{nomencl}
+\usepackage{newunicodechar}
+%----------------% acronyms
+\usepackage{acronym}
+
+%\makenomenclature
+%------------------------- arabe text
+%\usepackage{arabtex}
+
+\usepackage[T1]{fontenc}
+% Police du corps de texte : Times New Roman (conforme au guide de rédaction ESPRIT)
+\usepackage{mathptmx}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{titling}
+
+%------ renverse titre
+\usepackage{blindtext}
+%-----
+\usepackage{xcolor} % Pour ajouter des couleurs
+\usepackage{titlesec} % Pour personnaliser les titres
+\usepackage{tikz} % Pour les graphiques et décorations
+\usepackage{subcaption}
+
+\usepackage{url}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage{tabularx}
+\usepackage{tabularray}
+% Marges par défaut de 2,5 cm (conforme au guide de rédaction ESPRIT)
+\usepackage[top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{changepage}
+
+\usepackage{fancyhdr}
+\usepackage{lastpage} % pour la pagination "n/N" en pied de page
+
+%ordered lists
+\usepackage{enumitem}
+\usepackage{amsfonts}
+\usepackage{soul}
+\usepackage{xcolor}
+%border for figures
+\definecolor{bgColor}{HTML}{F0F2F5}
+\definecolor{primary}{HTML}{1976D2}
+
+\setlength{\fboxsep}{0pt}
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{2pt}
+\newcommand{\horrule}[1]{\rule{\linewidth}{#1}} % Horizontal rule
+\usepackage{pifont} %----for customized item label
+
+
+\usepackage{longtable} % Pour les tableaux sur plusieurs pages
+\usepackage{array} % Pour aligner le contenu
+\usepackage{booktabs} % Pour des tableaux élégants
+\usepackage{titlesec} % Pour personnaliser les titres
+\usepackage{fancyhdr} % Pour des en-têtes et pieds de page modernes
+\usepackage{colortbl} % Nécessaire pour \rowcolors
+\usepackage{fancyhdr} % Assurez-vous que ce package est chargé
+
+%default label for itemize :
+\setlist[itemize]{label=\textbullet}
+
+\setlength{\headheight}{
+15pt} 
+\usepackage{version}  %----to use \begin{comment}
+\setlength{\parskip}{0.7em}   %--espace entre paragraphes
+\setlength{\parindent}{0.5cm} % alinéa de première ligne de 0,50 cm (guide de rédaction ESPRIT)
+
+\usepackage{indentfirst}
+\usepackage{longtable}
+%tables
+\usepackage{xltabular}
+
+%---------------------------------------------------more packages
+
+
+\newcommand{\HRule}{\textcolor{lightgray}{\rule{15.5 cm}{0.12 cm}}}
+\newcommand{\Hrule}{\textcolor{lightgray}{\rule{13.5 cm}{0.15 cm}}}
+
+
+
+
+ %en-tete
+ \fancyhead[]{}
+\lhead{\bfseries\nouppercase{\leftmark}}
+%footer : pagination en bas à droite, sous la forme n/N (conforme au guide de rédaction ESPRIT)
+\rfoot{\thepage/\pageref{LastPage}}
+% Même pagination sur les pages de début de chapitre (style "plain" utilisé par \chapter)
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyfoot[R]{\thepage/\pageref{LastPage}}
+  \renewcommand{\headrulewidth}{0pt}
+}
+
+%-------------------- interligne 1.15 (conforme au guide de rédaction ESPRIT)
+\setstretch{1.15}
+
+
+
+%------------------------------format du titre de section
+\titleformat{\section}[block]
+  {\Large\bfseries} % Taille des sections
+  {\color{gray} \thesection
+   \hspace{14pt}\vline}
+  {10pt}
+  {}
+
+\titleformat{\subsection}[block]
+  {\large\bfseries} % Taille des sous-sections
+  {\color{gray} \thesubsection
+   \hspace{10pt}}
+  {10pt}
+  {}
+
+\titleformat{\subsubsection}[block]
+  {\normalsize\bfseries} % Taille des sous-sous-sections
+  {\color{gray} \thesubsubsection
+   \hspace{10pt}}
+  {10pt}
+  {}
+
+
+\newcommand{\customizeNumber}{%
+  \fontsize{40}{40}\usefont{U}{eur}{b}{n}}
+
+\newcommand{\chapterNumberr}{%
+  \fontsize{12}{12}\usefont{U}{b}{n}}
+%change nom name
+\renewcommand{\nomname}{Liste des abréviations}
+
+\makeatletter
+\let\latex@listoffigures\listoffigures
+\def\listoffigures{%
+  \label{chap:lof}%
+  \latex@listoffigures
+}
+\makeatother
+
+
+\makeatletter
+\let\latex@listoftables\listoftables
+\def\listoftables{%
+  \label{chap:lot}%
+  \latex@listoftables
+}
+\makeatother
+
+% Emplacement réservé pour une capture d'écran / image à insérer plus tard.
+% Usage : \FigurePlaceholder{0.85}{Légende de la figure}
+% Remplacez le \fbox{...} par \includegraphics[width=#1\textwidth]{votre_image.png}
+% une fois votre capture d'écran prête.
+\newcommand{\FigurePlaceholder}[2]{%
+\begin{figure}[H]
+\centering
+\fbox{\parbox[c][6cm]{#1\textwidth}{\centering\itshape Capture d'écran à insérer ici\\(#2)}}
+\caption{#2}
+\end{figure}
+}
+
+% Figure pour une capture d'écran réelle de la solution (dossier rapport/images/).
+% Usage : \ScreenshotFigure{0.85}{nom_fichier.png}{Légende de la figure}
+\newcommand{\ScreenshotFigure}[3]{%
+\begin{figure}[H]
+\centering
+\includegraphics[width=#1\textwidth]{images/#2}
+\caption{#3}
+\end{figure}
+}
+%---------------------------------------------Here We Go !
+\begin{document}
+\thispagestyle{empty}
+%---------------------------------------------Page de garde officielle
+% Page de garde (page 3 du PDF officiel ESPRIT/Vermeg)
+\includepdf[pages=3,pagecommand={\thispagestyle{empty}}]{garde/cover.pdf}
+
+% Formulaire de validation / signatures (page 1 du PDF, inséré juste après la page de garde)
+\includepdf[pages=1,pagecommand={\thispagestyle{empty}}]{garde/cover.pdf}
+
+\pagenumbering{roman}
+\pagenumbering{Roman} % Définit la numérotation en chiffres romains majuscules
+
+\input{resume.tex}
+\newpage
+\include{tribute}
+
+
+%------------------------------------------ Table des matières
+
+{\renewcommand{\contentsname}{Table des matières} % Personnalisation du titre
+\addcontentsline{toc}{chapter}{Table des matières}
+\tableofcontents}
+
+\newpage
+\input{abreviation.tex}
+
+\newpage
+
+% Liste des figures
+\addcontentsline{toc}{chapter}{Liste des figures}
+{\listoffigures}
+\newpage
+
+% Liste des tableaux
+\renewcommand{\listtablename}{Liste des tableaux} % Si vous souhaitez personnaliser le titre
+\addcontentsline{toc}{chapter}{Liste des tableaux}
+\listoftables
+\newpage
+
+\newpage
+\pagenumbering{arabic}
+%------------------------------------------ Introduction Générale
+\input{introduction.tex}
+%---------------------------------------------chapitres
+\makeatletter
+\renewcommand{\@makechapterhead}[1]{%
+    \vspace*{20pt}
+    \begin{center}
+        {\Large\textsc{Chapitre \thechapter}} \\[10pt]
+        {\Huge\textbf{#1}} \\[10pt]
+        \rule{0.6\textwidth}{0.5pt} \\[30pt]
+    \end{center}
+}
+\makeatother
+
+\input{chap0.tex}
+\input{chap1.tex}
+\input{chap2.tex}
+\input{chap3.tex}
+\input{chap4.tex}
+\input{chap5.tex}
+\input{chap6.tex}
+\input{chap7.tex}
+
+\input{conclusion.tex}
+
+\renewcommand{\bibname}{Bibliographie/Netographie}
+\input{biblio.tex}
+
+%---------------------------------------------Annexes
+\appendix
+\makeatletter
+\renewcommand{\@makechapterhead}[1]{%
+    \vspace*{20pt}
+    \begin{center}
+        {\Large\textsc{Annexe \thechapter}} \\[10pt]
+        {\Huge\textbf{#1}} \\[10pt]
+        \rule{0.6\textwidth}{0.5pt} \\[30pt]
+    \end{center}
+}
+\makeatother
+\input{annexes.tex}
+
+\thispagestyle{empty}
+
+% Dos de couverture (page 2 du PDF officiel), en toute dernière page du rapport
+\includepdf[pages=2,pagecommand={\thispagestyle{empty}}]{garde/cover.pdf}
+
+\end{document}

@@ -1,0 +1,269 @@
+\chapter{Assistant IA ARIA et Calendrier Intelligent}
+\phantomsection
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+\par Ce chapitre présente la brique d'intelligence artificielle conversationnelle de la
+plateforme, le calendrier intelligent de reconstruction de journée, ainsi que l'interface
+utilisateur qui les expose aux managers.
+
+\section{Assistant conversationnel ARIA}
+\par \textbf{ARIA} est l'assistant conversationnel intégré à la plateforme, destiné aux managers et
+aux ressources humaines. Il répond en langage naturel à des questions portant sur la charge des
+équipes, en s'appuyant exclusivement sur les données réelles issues de Jira, GitLab et Outlook. Son
+fonctionnement repose sur quatre étapes, détaillées dans les sous-sections suivantes : détection
+d'intention, construction du contexte, construction du prompt, puis diffusion en flux de la
+réponse.
+
+\subsection{Détection d'intention}
+\par Chaque question posée par le manager est d'abord classifiée selon deux niveaux successifs. Le
+premier niveau distingue une simple formule de politesse (« bonjour », « merci », « ça va ? ») d'une
+question métier réelle : un message est considéré comme une conversation légère s'il correspond
+exactement à l'une des formules usuelles reconnues (salutations, remerciements, formules de clôture)
+ou s'il comporte au plus trois mots sans qu'aucun mot-clé métier (« surchargé », « équipe »,
+« employé », « charge », « burnout », « analyse », « rapport », « données ») n'y soit présent — ce
+qui évite de charger inutilement des statistiques pour répondre à un simple « merci ».
+
+\par Si la question n'est pas une conversation légère, un second niveau de classification par
+mots-clés détermine son intention métier parmi sept types possibles : une équipe précise est
+détectée si son nom apparaît littéralement dans la question (huit équipes reconnues : backend,
+frontend, qa, devops, data-engineering, data, mobile, security) ; une comparaison si la question
+contient des termes comme « comparer », « versus » ou « par rapport à » ; une alerte de risque de
+burnout si elle contient « burnout », « risque » ou « critique » ; une demande de classement si elle
+contient « meilleur », « top » ou « performance » ; une alerte de surcharge si elle contient
+« surchargé » ou « surcharge » ; une recherche de profils sous-actifs si elle contient « faible » ou
+« inactif » ; et une vue d'ensemble par défaut dans tous les autres cas, y compris si la question
+contient explicitement des mots comme « résumé » ou « vue d'ensemble ». Cette classification est
+volontairement implémentée comme une chaîne de règles évaluées successivement plutôt que comme un
+arbre de décision exclusif : si une question contient à la fois le nom d'une équipe et le mot
+« résumé », c'est la dernière règle qui matche qui l'emporte, un choix de conception pragmatique
+plutôt qu'une classification à haute précision formelle, jugé suffisant au vu du nombre limité
+d'intentions distinctes à couvrir pour ce prototype.
+
+\subsection{Construction du contexte (RAG simplifié)}
+\par Selon l'intention détectée, les statistiques du mois concerné sont chargées et mises en forme
+selon six gabarits différents : un top 10 des employés les plus actifs, une double liste des
+collaborateurs surchargés et en charge haute, une liste des profils sous-actifs, un bloc dédié à une
+équipe (score moyen, alertes, \textit{leads}, liste complète des membres), une comparaison
+détaillée entre deux employés identifiés par une recherche de noms propres dans la question, ou en
+dernier recours une vue globale de l'organisation (répartition par niveau d'alerte, score moyen,
+top 5, résumé par équipe). Cette approche constitue le \textbf{RAG simplifié} décrit au chapitre 2 :
+plutôt que d'effectuer une recherche par similarité vectorielle dans un corpus documentaire, le
+contexte est construit programmatiquement par agrégation directe des fichiers CSV via pandas, une
+approche suffisante car l'espace des données interrogeables est structuré et borné.
+
+\subsection{Construction du prompt et garde-fous}
+\par Le contexte ainsi construit est injecté dans un prompt structuré, délimité par des balises
+explicites (\texttt{[DONNÉES RH]} / \texttt{[FIN DONNÉES]}) qui séparent clairement les données
+factuelles de la question posée par l'utilisateur. Le prompt système, commun à toutes les requêtes,
+définit précisément le rôle de l'assistant, les formules de calcul qu'il doit connaître (score de
+développement, seuils de niveau de charge) et surtout une liste de règles de comportement
+explicites, dont la plus structurante pour la fiabilité de l'assistant est l'interdiction absolue
+d'inventer une donnée absente du contexte fourni — une consigne répétée et non une simple suggestion,
+car un modèle de langage non contraint a naturellement tendance à compléter une réponse partielle
+par une extrapolation plausible mais non vérifiée (voir annexe C pour l'extrait complet du prompt
+système). Lorsque la question appelle une recommandation d'action (détectée par la présence de mots
+comme « recommande », « que faire » ou « action »), une instruction supplémentaire est ajoutée pour
+demander explicitement une section de recommandations concrètes en fin de réponse.
+
+\subsection{Diffusion en flux de la réponse}
+\par La réponse du modèle de langage — \texttt{llama3.2:3b} si ce modèle est disponible localement,
+avec repli automatique sur la variante plus légère \texttt{llama3.2:1b} sinon — est diffusée token
+par token vers le frontend via l'API de \textit{streaming} native d'Ollama, elle-même relayée par
+une réponse HTTP en flux continu (\texttt{StreamingResponse}) côté FastAPI. Côté navigateur, le
+composant \texttt{HRChat} consomme ce flux directement avec l'API \texttt{fetch} native (lecture
+progressive du corps de la réponse), sans recourir à une bibliothèque dédiée aux
+\textit{Server-Sent Events}, et effectue un rendu Markdown minimal fait sur mesure (titres, listes,
+texte en gras) suffisant pour la mise en forme des réponses générées.
+
+\par L'historique de conversation, limité aux huit derniers échanges, est conservé afin de permettre
+des questions de suivi contextuelles (par exemple, poser une question de comparaison après avoir
+consulté le profil d'un employé), sans pour autant faire croître indéfiniment la taille du prompt
+envoyé au modèle — une limite nécessaire dans la mesure où un modèle de langage de taille réduite,
+exécuté localement, dispose d'une fenêtre de contexte plus restreinte qu'un modèle propriétaire de
+plus grande taille.
+
+\ScreenshotFigure{0.85}{diag_sequence_aria.png}{Diagramme de séquence d'une conversation avec ARIA}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\textwidth]{images/screenshot_aria_chat.png}
+\caption{Widget de l'assistant conversationnel ARIA}
+\label{fig:aria-chat}
+\end{figure}
+
+\par La figure~\ref{fig:aria-chat} présente le widget ARIA tel qu'il apparaît dans l'interface : un
+sélecteur de période, une série de « questions rapides » pré-remplies (surchargés, top performers,
+risques de burnout, vue par équipe...) pour guider l'utilisateur, puis un fil de conversation où les
+réponses sont diffusées progressivement. Le message d'accueil rappelle explicitement à l'utilisateur
+que l'assistant s'appuie sur les données réelles des 200 employés du référentiel, et non sur des
+réponses génériques.
+
+\section{Calendrier intelligent et timeline d'activité}
+\par Pour reconstituer la journée d'un employé de façon lisible pour un non-technicien, un moteur
+déterministe complète les traces réelles (Jira, GitLab, Outlook) par des blocs d'activité prédits
+sur les segments de temps non couverts par une trace, sur une fenêtre de travail configurable de 9h
+à 18h par défaut. Ce moteur, entièrement fondé sur des règles explicites et ne faisant appel à
+aucun modèle de langage ni modèle statistique, fonctionne selon un algorithme de balayage
+séquentiel : un curseur temporel progresse chronologiquement à travers les événements réels de la
+journée, et l'écart (\textit{gap}) entre la position du curseur et l'événement suivant détermine le
+comportement du moteur.
+
+\subsection{Règles de comblement et de fusion des segments}
+\par Deux seuils, également configurables par variable d'environnement, gouvernent ce comportement.
+Un écart supérieur ou égal à quinze minutes déclenche la génération d'un segment prédit
+(\textit{predicted}) couvrant ce trou, tandis qu'un écart inférieur à ce seuil est ignoré : deux
+événements séparés de moins d'un quart d'heure sont ainsi implicitement fusionnés, sans segment
+intermédiaire artificiel entre eux. En fin de journée, si l'écart entre le dernier événement et la
+borne de dix-huit heures est d'au moins trente minutes, un dernier segment prédit ou inactif comble
+cette fin de journée ; dans le cas où aucune trace n'existe pour la journée entière, un unique
+segment de type \textit{idle} couvre l'intégralité de la plage de travail.
+
+\subsection{Moteur heuristique de qualification des segments prédits}
+\par Chaque segment prédit reçoit systématiquement un libellé contextualisé plutôt qu'un intitulé
+générique de type « aucune trace » : le moteur applique une chaîne de règles heuristiques tenant
+compte à la fois de l'événement précédent et de l'événement suivant le segment. Un créneau situé
+entre midi et treize heures et d'une durée inférieure à quatre-vingt-dix minutes est qualifié de
+pause déjeuner ; un créneau en tout début de matinée sans trace précédente est qualifié de démarrage
+matinal, avec un message précisant l'activité qui suit (préparation de réunion, reprise d'un ticket
+Jira ou reprise de développement) ; un créneau suivant immédiatement une tâche Jira passée en statut
+« en cours » est qualifié de travail concentré probable ; un créneau précédant un commit GitLab est
+présenté explicitement comme du temps de développement probable avant publication du code ; et un
+créneau suivant une réunion est qualifié de temps de suivi (\textit{follow-up}). En l'absence de
+règle plus spécifique applicable, un intitulé générique mais toujours informatif (travail hors
+ligne probable) est retenu, de façon à ce qu'aucun créneau ne reste sans explication plausible pour
+le manager consultant la timeline.
+
+\par Une phrase de synthèse (« Note : ... ») est ensuite générée par le modèle de langage à partir
+du nombre et du type d'activités de la journée, sans jamais remplacer la timeline déterministe
+elle-même — le LLM n'intervient qu'en complément, jamais comme source de vérité sur les horaires.
+Cette séparation stricte entre la reconstruction déterministe de la timeline (par règles) et son
+commentaire en langage naturel (par LLM) illustre concrètement le principe de conception énoncé au
+chapitre 2 : l'intelligence artificielle enrichit la restitution, mais n'est jamais l'autorité sur
+les faits.
+
+\par Le même principe est réutilisé pour générer, à la demande, un \textbf{rapport managérial}
+quotidien ou mensuel : les indicateurs et la prédiction de charge sont calculés de façon
+déterministe, puis un texte structuré (niveau de charge, observations, risques, recommandations)
+est généré par le LLM à partir de ces seules données.
+
+\ScreenshotFigure{0.75}{diag_activite_timeline.png}{Diagramme d'activité de l'inférence de la timeline}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{images/screenshot_timeline.png}
+\caption{Timeline heure par heure d'une journée d'activité}
+\label{fig:timeline}
+\end{figure}
+
+\par La figure~\ref{fig:timeline} illustre le résultat de ce moteur pour la journée du
+27 août 2026 : les événements réels (réunion Outlook, tickets Jira, commit GitLab) apparaissent
+avec leur étiquette de source, entrecoupés des segments « AI Inferred » qui comblent les créneaux
+sans trace explicite. Le bandeau supérieur résume la journée (heure de début, heure de fin, nombre
+d'activités, durée totale suivie).
+
+\section{Interface utilisateur}
+\par L'application frontend est une \textit{Single Page Application} développée en React. Après
+authentification, le manager accède à un tableau de bord principal donnant accès au calendrier
+d'activité par employé, aux tableaux de bord RH, à la carte de chaleur, au système d'alertes, à la
+recherche transverse, à la gestion de tâches, à la vue d'équipe comparative et à l'assistant
+conversationnel ARIA. La session est conservée côté navigateur sous forme de jeton JWT, ce qui
+permet de restaurer automatiquement la connexion sans nouvelle saisie tant que le jeton reste
+valide. Les écrans suivants illustrent les principaux modules de cette interface.
+
+\subsection{Recherche et filtres RH}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{images/screenshot_recherche.png}
+\caption{Écran de recherche et de filtrage des employés}
+\label{fig:recherche}
+\end{figure}
+
+\par L'écran de recherche (figure~\ref{fig:recherche}) permet au manager de retrouver, filtrer et
+comparer rapidement n'importe quel collaborateur parmi les 200 employés du référentiel, par nom,
+équipe, niveau de charge ou type d'activité. Chaque fiche résumée affiche le nombre d'activités, le
+temps tracé, le taux de présence et un score de développement (\textit{dev score}), avec un accès
+direct au profil complet de l'employé.
+
+\subsection{Gestion des tâches manuelles}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{images/screenshot_taches.png}
+\caption{Écran de gestion des tâches assignées}
+\label{fig:taches}
+\end{figure}
+
+\par En complément des tâches importées depuis Jira, le manager peut créer et suivre des tâches
+manuelles propres à la plateforme (rappels, actions de suivi RH, réunions ponctuelles), organisées
+en colonnes selon leur statut (figure~\ref{fig:taches}). Cette fonctionnalité couvre les besoins de
+suivi qui ne transitent pas par l'outil de gestion de projet de l'équipe.
+
+\subsection{Vue d'équipe comparative}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{images/screenshot_vue_equipe.png}
+\caption{Vue d'équipe — classement par score de développement}
+\label{fig:vue-equipe}
+\end{figure}
+
+\par La vue d'équipe (figure~\ref{fig:vue-equipe}) classe l'ensemble des collaborateurs d'une équipe
+par score de développement décroissant, avec pour chacun le détail par source (GitLab, Jira,
+Outlook), le nombre de jours actifs, le temps tracé et le statut de charge. Ce classement aide le
+manager à identifier rapidement les profils les plus et les moins actifs sur la période sélectionnée.
+
+\subsection{Comparaison entre deux périodes}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{images/screenshot_comparaison.png}
+\caption{Écran de comparaison entre deux périodes}
+\label{fig:comparaison}
+\end{figure}
+
+\par Le module de comparaison (figure~\ref{fig:comparaison}) met en regard les indicateurs d'un même
+employé (ou d'une même équipe) sur deux périodes distinctes choisies par le manager, avec calcul
+automatique de la variation en pourcentage pour chaque indicateur et une phrase de synthèse générée
+par le LLM à partir de ces écarts.
+
+\section{Points d'accès de l'API IA}
+\par Le tableau~\ref{tab:endpoints-ia} détaille les endpoints du module d'intelligence artificielle,
+avec leurs paramètres principaux.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{7cm}|}
+\hline
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description} \\ \hline
+POST & \texttt{/ai/analyze} & Diffuse une analyse mensuelle de charge pour un employé
+(\textit{body} : employé, mois, événements). \\ \hline
+POST & \texttt{/ai/day} & Diffuse une analyse narrative de la journée d'un employé (\textit{body} :
+date, événements). \\ \hline
+POST & \texttt{/ai/day-timeline} & Retourne directement la timeline structurée (JSON) d'une
+journée, sans appel au LLM. \\ \hline
+GET & \texttt{/ai/employee-calendar} & Retourne la timeline heure par heure d'un employé pour une
+date donnée (\textit{query} : \texttt{employee}, \texttt{target\_date}). \\ \hline
+GET & \texttt{/ai/employee-calendar/stream} & Diffuse la timeline complétée par une synthèse
+générée par le LLM. \\ \hline
+POST & \texttt{/ai/chat} & Point d'entrée du chat ARIA (\textit{body} : question, mois, historique
+de conversation). \\ \hline
+\end{tabular}
+\caption{Endpoints du module d'intelligence artificielle}
+\label{tab:endpoints-ia}
+\end{table}
+
+\par En complément de ces endpoints d'intelligence artificielle, les écrans de recherche, de
+tâches et de comparaison présentés dans la section précédente s'appuient sur des endpoints
+transverses : \texttt{GET~/tasks/manual/} et ses opérations \texttt{POST}/\texttt{PATCH}/\texttt{DELETE}
+associées pour la gestion des tâches manuelles (avec vérification systématique côté serveur de
+l'existence de l'employé ciblé et de la validité des valeurs de statut et de priorité soumises), et
+\texttt{GET~/ai/csv-comparison} pour la comparaison chiffrée entre deux mois consommée par l'écran
+de comparaison.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+\par Ce chapitre a présenté la brique conversationnelle de la plateforme, le calendrier intelligent
+d'activité, ainsi que l'interface utilisateur qui les rend accessibles au manager. Le chapitre
+suivant présente la stratégie de tests, la validation du modèle de Machine Learning et le
+déploiement de la plateforme.

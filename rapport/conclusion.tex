@@ -1,0 +1,89 @@
+\chapter*{Conclusion Générale}
+\addcontentsline{toc}{chapter}{Conclusion Générale}
+
+\par Ce projet de fin d'études, réalisé au sein de \textbf{Vermeg}, avait pour objectif de
+concevoir et d'implémenter un prototype fonctionnel d'assistant intelligent de pilotage de la
+charge basé sur les traces numériques des collaborateurs. Les objectifs fixés par le cahier des
+charges ont été atteints : la plateforme collecte automatiquement les données de trois sources
+(Jira, GitLab et Outlook — soit une de plus que le minimum exigé), les transforme en indicateurs de
+charge objectifs (taux d'activité, taux de dispersion, disponibilité estimée), et les rend
+exploitables à travers des tableaux de bord orientés aide à la décision plutôt que reporting
+administratif.
+
+\par Le parcours suivi tout au long de ce rapport reflète la démarche réellement adoptée durant le
+stage. Le premier chapitre a posé le cadre général du projet et sa justification métier ; le second
+a établi le socle théorique et comparé la solution proposée aux approches existantes, mettant en
+évidence l'espace laissé vacant par les outils de suivi déclaratif, génériques ou natifs à chaque
+source ; le troisième a traduit ce positionnement en besoins fonctionnels et non fonctionnels
+précis, puis en une architecture en trois couches justifiée par ces besoins. Les quatrième,
+cinquième et sixième chapitres ont détaillé successivement les fondations du backend, le cœur
+analytique du pipeline d'indicateurs et de prédiction, puis les tableaux de bord et le moteur
+d'alertes qui en exploitent les résultats. Le septième chapitre a présenté la brique conversationnelle
+et le calendrier intelligent, deux composants où l'intelligence artificielle générative vient
+enrichir la restitution sans jamais se substituer au calcul déterministe qui la précède — un principe
+de conception affirmé dès le deuxième chapitre et respecté de façon cohérente dans chacun des
+modules suivants. Le huitième et dernier chapitre a enfin exposé la stratégie de validation, les
+modalités de déploiement et les limites assumées du prototype.
+
+\par Au-delà du socle d'indicateurs demandé, le projet est allé plus loin en intégrant un modèle de
+\textbf{Machine Learning} (Random Forest) capable de prédire un niveau de charge quotidien selon quatre
+classes, un moteur de détection automatique de cinq situations à risque (surcharge de réunions,
+inactivité, réunionite, chute d'activité, déséquilibre réunions/production), et un assistant
+conversationnel, \textbf{ARIA}, capable de répondre en langage naturel aux questions des managers à
+partir des données réelles de l'équipe, tout en s'exécutant intégralement en local pour préserver la
+confidentialité des données de charge individuelle — répondant ainsi pleinement à l'exigence
+d'intégrer « une première brique d'intelligence artificielle pour l'aide à la décision managériale »
+formulée dans le cahier des charges initial.
+
+\par Cette réalisation n'occulte pas les limites assumées du prototype, discutées en détail au
+chapitre 8 : un modèle d'authentification volontairement restreint à un unique compte manager, une
+ingestion périodique plutôt que temps réel, un modèle de prédiction dont la performance mesurée sur
+des étiquettes générées par règle devra être confirmée sur des observations réelles de charge, et
+une dette technique identifiée sur la coexistence de deux formules de pondération temporelle selon
+le module consulté. Ces limites, loin d'être occultées, ont été délibérément documentées comme
+autant de points de vigilance pour la suite du projet, dans l'esprit d'un MVP dont la valeur réside
+autant dans la validation du concept que dans l'identification précise de ce qui reste à
+consolider avant une mise en production à l'échelle de l'organisation.
+
+\par D'un point de vue personnel, ce projet a constitué une expérience particulièrement formatrice.
+Il m'a permis de confronter mes acquis académiques à un problème réel d'entreprise, d'approfondir
+ma maîtrise d'un écosystème technique complet (FastAPI, SQLAlchemy, scikit-learn, React, modèles de
+langage exécutés localement), et de développer une démarche rigoureuse d'analyse d'un cahier des
+charges jusqu'à sa mise en œuvre concrète. Au-delà des compétences techniques, ce stage a
+également été l'occasion de développer une compétence moins souvent formalisée dans un cursus
+académique : celle de faire des compromis de conception explicites et documentés (formule
+d'indicateur volontairement simplifiée, architecture CSV plutôt que temps réel, authentification
+restreinte) plutôt que de chercher une solution idéale mais hors d'atteinte dans le temps imparti
+d'un stage de six mois — un exercice d'arbitrage permanent entre ambition fonctionnelle et
+réalisme d'exécution, probablement aussi formateur que l'implémentation technique elle-même.
+
+\par \textbf{Perspectives d'évolution} : plusieurs axes ont été identifiés pour les prochaines
+itérations de la plateforme, directement issus des limites recensées au chapitre 8.
+\begin{itemize}
+\item[$\bullet$] \textbf{Élargissement des sources} : l'intégration d'une quatrième source de
+données, \textbf{Microsoft Teams} (messages et activité par canal), permettrait d'affiner encore la
+mesure de la charge de collaboration, en particulier pour les échanges asynchrones qui échappent
+aujourd'hui totalement à la mesure.
+\item[$\bullet$] \textbf{Ingestion en temps réel} : le passage d'une ingestion basée sur des
+fichiers CSV synchronisés périodiquement à une connexion directe aux API sources, éventuellement
+complétée par des mécanismes de type \textit{webhook}, renforcerait la fraîcheur des données et
+réduirait la latence entre un événement réel et sa visibilité dans les tableaux de bord.
+\item[$\bullet$] \textbf{Validation du modèle sur données réelles} : l'enrichissement du modèle de
+Machine Learning avec un historique de données de production, complété par une collecte
+structurée de retours managériaux sur la pertinence perçue des prédictions, permettrait de
+transformer les excellentes métriques actuelles — mesurées sur des étiquettes générées par règle —
+en une validation robuste sur des observations de charge réellement vécues.
+\item[$\bullet$] \textbf{Industrialisation} : la conteneurisation de la plateforme, la mise en place
+d'un pipeline d'intégration et de déploiement continus, et un réentraînement périodique et suivi du
+modèle de prédiction (avec surveillance de sa dérive dans le temps) constituent des évolutions
+naturelles pour faire passer ce prototype fonctionnel à une solution industrialisée, déployée à
+l'échelle de plusieurs équipes de l'organisation.
+\item[$\bullet$] \textbf{Gestion multi-utilisateurs} : l'extension du modèle d'authentification à
+plusieurs comptes managers avec des rôles différenciés (accès limité à sa propre équipe, rôle RH
+transverse) permettrait de dépasser la restriction volontaire à un unique compte, adaptée à ce
+prototype mais limitante pour un déploiement à plusieurs équipes.
+\end{itemize}
+\par Ces perspectives, combinées aux fondations solides posées par ce prototype — architecture
+claire, indicateurs déterministes et auditables, séparation stricte entre calcul factuel et
+restitution générative — tracent une trajectoire réaliste vers une plateforme de pilotage de la
+charge pleinement intégrée aux pratiques quotidiennes des équipes de développement de Vermeg.

@@ -1,0 +1,157 @@
+\chapter{Authentification et Fondations Backend}
+\phantomsection
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+\par Ce chapitre présente les fondations sur lesquelles reposent l'ensemble des modules métier de
+la plateforme : le contrôle d'accès, les modèles de données persistés en base, et l'organisation
+générale du backend.
+
+\section{Contrôle d'accès et authentification}
+\par Pour ce prototype, l'accès à la plateforme est volontairement restreint à un unique compte
+manager, dont l'adresse email et le nom sont configurables via variables d'environnement plutôt que
+codés en dur — ce qui évite d'avoir à recompiler l'application pour changer de manager entre deux
+environnements.
+
+\par Le flux d'authentification est le suivant :
+\begin{enumerate}
+\item L'utilisateur saisit son adresse email sur la page de connexion.
+\item Le frontend envoie la requête à l'endpoint \texttt{/auth/login}.
+\item Le backend revalide le format de l'adresse et vérifie qu'elle correspond bien au compte
+manager autorisé — un contrôle rejoué côté serveur, car un appel direct à l'API contournerait
+sinon la validation faite dans le navigateur.
+\item Un utilisateur est créé ou mis à jour en base (\textit{upsert} sur l'adresse email), puis un
+jeton \textbf{JWT} est généré et renvoyé au frontend.
+\item Le frontend conserve ce jeton (stockage local) et l'utilise pour authentifier chaque appel
+ultérieur, notamment l'endpoint \texttt{/auth/me} qui permet de restaurer la session au
+rechargement de la page.
+\end{enumerate}
+
+\subsection{Détail du jeton émis}
+\par Le jeton JWT est signé avec l'algorithme symétrique \textbf{HS256} (HMAC-SHA256), à l'aide de
+la bibliothèque \texttt{python-jose}, et reste valide sept jours (168 heures) après son émission. Il
+contient cinq \textit{claims} : l'adresse email du manager (\texttt{sub}), son nom d'affichage
+(\texttt{name}), l'URL de son avatar (\texttt{avatar}), son rôle (\texttt{role}, systématiquement
+\texttt{manager} pour ce prototype) et sa date d'expiration (\texttt{exp}). La vérification d'un
+jeton reçu ne lève jamais d'exception au niveau applicatif : en cas de signature invalide ou de
+jeton expiré, la fonction de décodage retourne simplement une valeur nulle, laissant à l'appelant
+(le endpoint concerné) la responsabilité de renvoyer une réponse HTTP 401 appropriée, plutôt que de
+propager une exception bas niveau jusqu'au client.
+
+\par Un point de vigilance sécurité mérite d'être signalé en toute transparence : la clé secrète de
+signature possède une valeur de repli codée en dur dans le code source lorsque la variable
+d'environnement \texttt{JWT\_SECRET\_KEY} n'est pas définie. Ce choix, acceptable pour un
+environnement de développement local, constituerait une faille de sécurité critique en production
+si la variable d'environnement n'était pas explicitement définie avec une valeur forte et
+confidentielle — un rappel que, dans ce prototype, la responsabilité de cette configuration
+incombe entièrement à l'opérateur du déploiement, et n'est pas vérifiée automatiquement par
+l'application au démarrage. Ce point est repris dans les limites du chapitre 8.
+
+\ScreenshotFigure{0.85}{diag_sequence_connexion.png}{Diagramme de séquence de connexion}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{images/screenshot_login.png}
+\caption{Page de connexion de la plateforme}
+\label{fig:login-page}
+\end{figure}
+
+\par La figure~\ref{fig:login-page} présente la page de connexion telle qu'elle est proposée au
+manager : un panneau de gauche rappelle le positionnement de la plateforme (sources de données
+agrégées, synchronisation active) tandis que le formulaire, à droite, ne demande que l'adresse
+email professionnelle — conformément au choix de conception décrit ci-dessus, aucune vérification
+côté client ne remplace la validation stricte effectuée par le backend.
+
+\section{Modèles de données}
+\par Les six entités suivantes sont persistées en base relationnelle via SQLAlchemy :
+
+\begin{itemize}
+\item[$\bullet$] \textbf{User} : compte manager authentifié (email unique, nom, URL d'avatar,
+identifiants optionnels Google/Apple pour une authentification fédérée future, rôle par défaut
+\texttt{manager}).
+\item[$\bullet$] \textbf{Team} : référentiel des équipes (nom unique), utilisé comme clé étrangère
+par le référentiel des employés.
+\item[$\bullet$] \textbf{Employee} : miroir en base du référentiel \texttt{employees.csv}
+(prénom, nom, équipe, indicateur \textit{lead}), dont la clé primaire est directement le nom
+d'utilisateur plutôt qu'un identifiant technique auto-incrémenté — un choix qui simplifie les
+jointures avec les tables applicatives ci-dessous, toutes indexées par ce même nom d'utilisateur.
+\item[$\bullet$] \textbf{ManualTask} : tâches saisies manuellement par le manager pour un employé
+(titre, description, échéance, priorité parmi \texttt{low}/\texttt{medium}/\texttt{high}/
+\texttt{urgent}, statut parmi \texttt{todo}/\texttt{in\_progress}/\texttt{done}/\texttt{cancelled}).
+\item[$\bullet$] \textbf{DayComment} : commentaires libres associés à un employé et à une date
+donnée, rédigés par le manager authentifié.
+\item[$\bullet$] \textbf{ActivitySource} : métadonnées de fraîcheur de synchronisation (date du
+dernier import, statut \texttt{ok}/\texttt{error}, message d'erreur tronqué), utilisées pour
+afficher l'indicateur de disponibilité des données côté interface.
+\end{itemize}
+\par Ces modèles utilisent tous une identification par nom d'utilisateur (\texttt{employee\_username})
+plutôt que par identifiant technique, afin de rester cohérents avec le référentiel des employés
+partagé par les trois sources de données (Jira, GitLab, Outlook). La table \texttt{Employee} n'est
+qu'un miroir resynchronisé à chaque cycle d'ingestion (fonction \texttt{sync\_employees\_to\_db}) :
+elle existe uniquement pour permettre des clés étrangères propres depuis \texttt{ManualTask} et
+\texttt{DayComment}, la source de vérité réelle sur l'identité des employés restant le fichier CSV
+partagé. Une version antérieure du pipeline dupliquait ces informations dans une table
+\texttt{Activity} distincte, ce qui avait conduit l'application à gérer deux identités différentes
+pour une même personne selon le module consulté ; cette table a depuis été supprimée au profit du
+schéma actuel, plus simple.
+
+\section{Structure des services}
+\par Le backend est organisé en deux couches distinctes :
+\begin{itemize}
+\item[$\bullet$] les \textbf{routers}, responsables de l'exposition des endpoints HTTP, de la
+validation des requêtes et de la mise en forme des réponses ;
+\item[$\bullet$] les \textbf{services}, responsables de la logique métier (calcul des indicateurs,
+appel au modèle de Machine Learning, construction des prompts pour le LLM, etc.).
+\end{itemize}
+\par Cette séparation permet de tester la logique métier indépendamment du protocole HTTP, et de
+réutiliser les mêmes services depuis plusieurs endpoints (par exemple, le calcul des indicateurs de
+charge est utilisé à la fois par les endpoints de prédiction individuelle et par les endpoints
+d'agrégation par équipe). Neuf routeurs sont montés dans le point d'entrée de l'application, chacun
+préfixé par un chemin distinct : \texttt{/health} (supervision), \texttt{/auth} (authentification),
+\texttt{/traces} (accès de bas niveau aux connecteurs sources, utile pour le diagnostic),
+\texttt{/indicators}, \texttt{/calendar}, \texttt{/ai} (le plus volumineux, regroupant indicateurs,
+prédiction et assistant conversationnel), \texttt{/tasks/manual}, \texttt{/comments} et \texttt{/hr}.
+Cette segmentation par domaine fonctionnel, plutôt qu'un unique routeur monolithique, facilite la
+navigation dans le code et la répartition du travail entre modules lors du développement.
+
+\section{Points d'accès de l'API d'authentification}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|p{7cm}|}
+\hline
+\textbf{Méthode} & \textbf{Endpoint} & \textbf{Description} \\ \hline
+POST & \texttt{/auth/login} & Authentifie le manager à partir de son adresse email
+(\textit{body} : \texttt{\{email\}}) et délivre un jeton JWT valide 7 jours. \\ \hline
+GET & \texttt{/auth/me} & Retourne les informations de l'utilisateur courant à partir du jeton
+JWT fourni dans l'en-tête \texttt{Authorization: Bearer <jeton>}. \\ \hline
+\end{tabular}
+\caption{Endpoints du module d'authentification}
+\end{table}
+
+\par À ces deux endpoints s'ajoutent, dans le routeur \texttt{/traces}, plusieurs points d'accès
+utiles au diagnostic de l'intégration avec les sources externes : \texttt{GET~/traces/config}
+retourne la configuration active des trois connecteurs (URLs, présence des identifiants) sans
+jamais exposer les secrets eux-mêmes, \texttt{GET~/traces/sync-status} retourne la fraîcheur de
+synchronisation de chaque source (consommée par le composant \texttt{SyncStatusBadge} de
+l'en-tête), et \texttt{POST~/traces/ingest} permet de déclencher manuellement un cycle de
+synchronisation complet, identique à celui exécuté automatiquement par le planificateur décrit au
+chapitre 5.
+
+\par Le composant \texttt{SyncStatusBadge}, affiché en permanence dans l'en-tête de l'interface,
+illustre un cas concret de correction d'anomalie logique rencontré en cours de développement.
+Sa première version calculait l'état global de synchronisation (« en direct », « en retard »,
+« en erreur ») en vérifiant si au moins une source parmi les trois était périmée. Ce calcul avait
+un défaut discret mais significatif : lorsque la liste des sources renvoyée par le backend était
+vide (par exemple juste après un redémarrage, avant la première synchronisation), la condition
+« au moins une source périmée » était par construction fausse sur une liste vide, ce qui affichait
+un badge vert « en direct » alors qu'aucune synchronisation n'avait encore eu lieu — une absence
+totale de données étant ainsi présentée, à l'utilisateur, comme une situation saine. La version
+corrigée traite explicitement une liste vide comme un état périmé plutôt que comme une absence de
+problème, un rappel que l'absence de données ne doit jamais être interprétée par défaut comme un
+signal positif dans une interface de supervision.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+\par Ce chapitre a présenté les fondations du backend : authentification, modèles de données et
+organisation en routers/services. Le chapitre suivant détaille le cœur analytique de la
+plateforme : l'ingestion des données et le calcul des indicateurs de charge.

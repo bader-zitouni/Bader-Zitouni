@@ -1,0 +1,263 @@
+\chapter{Concepts et État de l'Art}
+\phantomsection
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+\par Avant de détailler l'analyse des besoins et la conception de la solution, ce chapitre pose le
+cadre théorique du projet. Il définit les concepts techniques mobilisés tout au long de ce rapport,
+dresse un état de l'art des approches existantes pour le pilotage de la charge de travail, et
+positionne enfin la contribution de ce projet par rapport à ce panorama, en explicitant les choix
+qui en découlent pour les chapitres suivants.
+
+\section{Concepts fondamentaux}
+\par Cette section présente, dans un ordre correspondant approximativement au flux de données de la
+plateforme (de la collecte à la restitution), les notions techniques nécessaires à la compréhension
+du reste du rapport. Chaque concept est illustré par son usage concret dans le projet, afin d'éviter
+un exposé purement théorique déconnecté de l'implémentation.
+
+\subsection{Charge de travail et indicateurs objectifs}
+\par La \textbf{charge de travail} d'un collaborateur peut être définie comme le rapport entre la
+quantité de travail qui lui est demandée et sa capacité disponible sur une période donnée. Cette
+définition, en apparence simple, se heurte en pratique à deux difficultés : la quantité de travail
+« demandée » est rarement mesurée directement (elle est le plus souvent déduite d'un ressenti ou
+d'une déclaration a posteriori), et la capacité disponible varie selon des facteurs difficiles à
+objectiver (interruptions, complexité imprévue des tâches, disponibilité mentale). Ce projet ne
+prétend pas mesurer la charge « ressentie » par le collaborateur — une donnée intrinsèquement
+subjective et hors du périmètre d'une mesure automatisée — mais construit un ensemble
+d'\textbf{indicateurs objectifs et proxy} de cette charge : volume d'activité mesurable, répartition
+entre réunions et production, dispersion entre projets. Cette distinction entre charge ressentie et
+charge mesurée par proxy est explicitée dès l'introduction générale et reprise dans les limites du
+chapitre 8, afin d'éviter toute ambiguïté sur la portée réelle des résultats produits par la
+plateforme.
+
+\subsection{Traces numériques et donnée déclarative}
+\par Une \textbf{trace numérique} est toute donnée générée automatiquement par l'usage d'un outil
+numérique (un commit, une réunion planifiée, un ticket créé), par opposition à une
+\textbf{donnée déclarative}, saisie manuellement par son auteur (une feuille de temps, un statut mis
+à jour manuellement). La distinction est structurante pour ce projet : une trace numérique est
+produite comme sous-produit d'une action que le collaborateur effectue de toute façon dans le cadre
+de son travail (créer une branche, répondre à une invitation de réunion), sans effort de saisie
+supplémentaire, alors qu'une donnée déclarative requiert un acte volontaire et distinct de la tâche
+elle-même. Cette différence a une conséquence directe sur la fiabilité des deux types de données :
+la trace numérique ne peut pas être « oubliée » par manque de temps, alors que la donnée déclarative
+est structurellement sous-alimentée précisément dans les périodes de forte charge — ce qui est
+documenté dans plusieurs travaux sur la mesure de l'activité logicielle par exploitation des dépôts
+de code (\textit{mining software repositories})~\cite{desmarais-swe-productivity}. Le choix
+méthodologique central de ce projet — collecter exclusivement des traces numériques plutôt que des
+déclarations — découle directement de ce constat.
+
+\subsection{Intelligence artificielle et apprentissage automatique}
+\par L'\textbf{intelligence artificielle} (IA) désigne l'ensemble des techniques permettant à un
+système informatique de réaliser des tâches habituellement associées au raisonnement humain.
+L'\textbf{apprentissage automatique} (\textit{Machine Learning}, ML) en est un sous-domaine : plutôt
+que de programmer explicitement des règles, un algorithme apprend un modèle de prédiction à partir
+d'exemples passés. On distingue classiquement :
+\begin{itemize}
+\item[$\bullet$] l'\textbf{apprentissage supervisé}, où chaque exemple d'entraînement est associé à
+une étiquette connue (ce projet l'utilise pour prédire le niveau de charge, une classe parmi
+quatre) ;
+\item[$\bullet$] l'\textbf{apprentissage non supervisé}, sans étiquette, utilisé typiquement pour
+regrouper des observations similaires (non retenu dans ce projet) ;
+\item[$\bullet$] l'\textbf{apprentissage par renforcement}, où un agent apprend par essais et
+récompenses successives (hors périmètre de ce projet).
+\end{itemize}
+\par Dans ce projet, un modèle de \textbf{classification supervisée multi-classes} est entraîné à
+partir d'exemples historiques (journées de travail déjà étiquetées par niveau de charge) pour
+prédire, sur de nouvelles données, la classe la plus probable parmi quatre niveaux de charge
+(\textit{Overloaded}, \textit{High}, \textit{Normal}, \textit{Low}). L'algorithme retenu,
+\textbf{Random Forest} (forêt aléatoire), appartient à la famille des méthodes d'ensemble à base
+d'arbres de décision : plutôt que d'entraîner un seul arbre, l'algorithme entraîne un grand nombre
+d'arbres de décision indépendants, chacun sur un sous-échantillon aléatoire des données et des
+variables, puis agrège leurs prédictions par vote majoritaire, ce qui permet de capturer des
+interactions non linéaires entre variables tout en restant robuste au surapprentissage et peu
+sensible au réglage des hyperparamètres, pour un volume de données de la taille de celui traité
+ici~\cite{breiman-rf}. Le chapitre 5 détaille le choix des quatorze variables (\textit{features})
+fournies à ce modèle et les métriques utilisées pour évaluer sa performance.
+
+\subsection{API REST et architecture client-serveur}
+\par Une \textbf{API REST} (\textit{Representational State Transfer}) est un style d'architecture
+pour exposer des services sur le réseau sous forme de ressources manipulées via le protocole HTTP
+(méthodes GET, POST, PUT, DELETE), avec des réponses généralement au format \textbf{JSON}. Ce style
+architectural, formalisé par Fielding~\cite{fielding-rest}, repose sur plusieurs contraintes dont
+l'\textbf{absence d'état côté serveur} (\textit{statelessness}) : chaque requête doit contenir
+toute l'information nécessaire à son traitement, sans dépendre d'un état de session conservé entre
+deux appels. C'est le mode de communication retenu entre le frontend React et le backend FastAPI de
+la plateforme : le frontend ne connaît jamais directement les sources de données, il interroge
+uniquement les endpoints exposés par l'API, ce qui permet de faire évoluer indépendamment
+l'implémentation du backend (par exemple, remplacer les fichiers CSV par une base de données) sans
+impacter le frontend, tant que le contrat d'API (format des requêtes et réponses) reste stable.
+Cette séparation stricte entre frontend et backend, bien qu'elle ne constitue pas à elle seule une
+architecture en microservices au sens strict~\cite{lewis-microservices}, en reprend le principe de
+découplage par contrat d'interface plutôt que par partage direct de code ou de base de données.
+
+\subsection{Authentification par jeton JWT}
+\par Un \textbf{JSON Web Token} (JWT) est un jeton signé, standardisé par la RFC
+7519~\cite{rfc7519}, contenant un ensemble d'informations (\textit{claims}) encodées et vérifiables
+sans nécessiter d'interroger une base de données à chaque requête. Un JWT se compose de trois
+parties séparées par un point (\texttt{en-tête.charge\_utile.signature}), chacune encodée en
+Base64URL : l'en-tête précise l'algorithme de signature utilisé, la charge utile contient les
+\textit{claims} (identité de l'utilisateur, rôle, date d'expiration), et la signature garantit
+l'intégrité du jeton — toute modification de l'en-tête ou de la charge utile invalide la signature,
+ce qui empêche un client de falsifier son propre jeton pour, par exemple, s'attribuer un rôle
+different. Après une connexion réussie, le serveur émet un JWT que le client joint à chaque requête
+ultérieure dans l'en-tête HTTP \texttt{Authorization: Bearer <jeton>}, permettant au serveur de
+vérifier l'identité de l'appelant de façon efficace et sans état (\textit{stateless}) : la
+vérification se limite à recalculer la signature avec la clé secrète du serveur et à la comparer à
+celle fournie, sans recherche en base de données.
+
+\subsection{Modèles de langage et génération augmentée par récupération}
+\par Un \textbf{grand modèle de langage} (\textit{Large Language Model}, LLM) est un modèle
+d'apprentissage profond entraîné sur de très grands volumes de texte, capable de générer du texte
+cohérent en réponse à une instruction (\textit{prompt}). Utilisé seul, un LLM peut cependant
+« halluciner », c'est-à-dire produire des affirmations plausibles mais fausses, car son
+apprentissage porte sur des régularités statistiques du langage et non sur une base de faits
+vérifiés et à jour. La \textbf{génération augmentée par récupération} (\textit{Retrieval-Augmented
+Generation}, RAG), introduite par Lewis \textit{et al.}~\cite{lewis-rag}, consiste à injecter, avant
+l'appel au modèle, des données réelles et vérifiées dans le contexte du prompt, afin de contraindre
+le modèle à fonder sa réponse sur ces données plutôt que sur ses seules connaissances internes.
+Le RAG « classique » repose généralement sur une base vectorielle et une recherche par similarité
+sémantique pour sélectionner les documents pertinents à injecter ; ce projet retient une variante
+plus simple, qualifiée de \textbf{RAG simplifié} ou \textbf{RAG structuré}, où le contexte n'est pas
+récupéré par recherche sémantique dans une base de documents mais construit directement par
+agrégation programmatique des statistiques pertinentes (fiche d'un employé, bloc d'une équipe,
+comparaison), en fonction de l'intention détectée dans la question. Cette approche, plus simple à
+mettre en œuvre qu'un pipeline de recherche vectorielle complet, est suffisante dans ce contexte car
+l'espace des données interrogeables est structuré et borné (statistiques d'employés et d'équipes
+sur une période), contrairement à un corpus documentaire non structuré. Le modèle de langage
+utilisé, \textbf{Llama 3.2} dans sa variante compacte (1 à 3 milliards de paramètres selon
+l'environnement), est exécuté localement via \textbf{Ollama}, ce qui évite toute dépendance à un
+fournisseur d'IA externe et garantit qu'aucune donnée de charge des collaborateurs ne quitte
+l'infrastructure de l'entreprise — une contrainte de confidentialité détaillée au chapitre 3. Ce
+choix d'un modèle de taille réduite s'inscrit dans la tendance des modèles ouverts de la famille
+Llama~\cite{touvron-llama}, qui offrent un compromis acceptable entre qualité de génération et coût
+de calcul pour une exécution locale, sans nécessiter de matériel de type serveur GPU dédié à
+l'inférence.
+
+\subsection{Traces numériques et outils ITSM / RMM}
+\par Les outils \textbf{ITSM} (\textit{IT Service Management}) et \textbf{RMM} (\textit{Remote
+Monitoring and Management}) désignent respectivement les plateformes de gestion des services
+informatiques (tickets, incidents, demandes) et les plateformes de supervision à distance des
+postes et serveurs. Ce projet ne remplace pas ces outils : il exploite les traces qu'ils produisent
+déjà pour en tirer un indicateur transversal que ces outils, pris isolément, ne fournissent pas.
+
+\subsection{Notions de qualité logicielle mobilisées}
+\par Au-delà des fonctionnalités, la conception de la plateforme s'appuie implicitement sur
+plusieurs caractéristiques de qualité logicielle formalisées par la norme ISO/IEC
+25010~\cite{iso25010} : la \textbf{fiabilité} (les indicateurs et timelines doivent être
+reproductibles à jeu de données identique), la \textbf{sécurité} (contrôle d'accès par jeton,
+validation systématique côté serveur), la \textbf{maintenabilité} (séparation routers/services
+détaillée au chapitre 4) et l'\textbf{utilisabilité} (ergonomie orientée décision plutôt que
+reporting administratif, discutée au chapitre 3). Ces caractéristiques ne sont pas mesurées
+formellement dans ce projet — un exercice qui dépasserait le périmètre d'un MVP — mais elles
+structurent implicitement plusieurs choix de conception documentés dans les chapitres suivants,
+notamment la décision de revalider systématiquement côté serveur toute donnée soumise par le
+frontend, conformément aux recommandations générales de sécurité applicative de
+l'OWASP~\cite{owasp-top10} (ne jamais faire confiance à une validation effectuée uniquement côté
+client).
+
+\section{Étude de l'existant}
+\par Plusieurs catégories d'approches existent aujourd'hui pour évaluer la charge de travail d'une
+équipe informatique. Cette section les présente en détail et les compare à la solution proposée,
+avant d'en tirer une synthèse comparative.
+
+\subsection{Suivi déclaratif (feuilles de temps)}
+\par L'approche la plus répandue reste la saisie manuelle du temps passé (\textit{timesheet}), par
+journée ou par tâche, généralement consolidée périodiquement dans un tableur ou un outil de gestion
+de projet. Cette approche a l'avantage de la simplicité de mise en œuvre — elle ne nécessite aucune
+intégration technique avec les outils utilisés au quotidien — mais dépend entièrement de la rigueur
+et de la sincérité de la saisie. Le biais principal identifié dans la littérature et confirmé par le
+constat opérationnel à l'origine de ce projet est que le collaborateur surchargé est précisément
+celui qui a le moins de temps et de motivation à consacrer à un reporting précis, ce qui biaise
+structurellement la donnée collectée dans la direction la plus dommageable : les périodes de
+surcharge réelle sont statistiquement celles où la donnée déclarative est la moins fiable. De plus,
+la saisie rétrospective (en fin de journée ou de semaine) est sujette à des biais de mémoire :
+un collaborateur se souvient plus facilement des tâches marquantes que du temps réellement consacré
+à des activités routinières ou fragmentées.
+
+\subsection{Outils génériques de suivi d'activité (\textit{productivity analytics})}
+\par Des outils comme les solutions de \textit{productivity analytics} d'entreprise (par exemple
+Microsoft Viva Insights, mentionné dans le cahier des charges comme référence de marché) mesurent
+l'activité au niveau du poste de travail ou de la suite collaborative (applications ouvertes, temps
+d'écran actif, volume d'e-mails et de réunions). Ils fournissent une mesure automatique et donc
+affranchie du biais déclaratif, mais restent générique et peu qualitative : ils ne distinguent pas
+un commit critique corrigeant un incident en production d'un défilement de messagerie, et ne
+relient pas l'activité mesurée à un projet ou une tâche métier précise. Ils excellent en revanche
+sur un point que ce projet ne couvre pas : la mesure fine du temps passé dans chaque application, y
+compris hors des trois sources retenues ici.
+
+\subsection{Fonctionnalités natives de Jira, GitLab et Outlook}
+\par Jira, GitLab et Outlook proposent chacun des rapports natifs : Jira offre des rapports de
+vélocité et de temps passé par ticket, GitLab expose des statistiques de contribution par dépôt
+(commits, fusions de branches, revues de code), et Outlook fournit des statistiques d'occupation de
+calendrier via Microsoft Graph. Ces rapports sont pertinents dans leur périmètre respectif, mais
+restent cloisonnés : aucun ne croise les trois sources pour donner une vision unifiée d'un même
+collaborateur sur une période donnée, et aucun n'intègre de capacité prédictive sur le niveau de
+charge à venir. Un manager souhaitant une vue consolidée doit aujourd'hui ouvrir successivement les
+trois outils et effectuer manuellement le rapprochement — précisément la tâche que ce projet
+automatise.
+
+\subsection{Plateformes RMM / PSA orientées opérations IT}
+\par Les plateformes de type RMM ou PSA (\textit{Professional Services Automation}), courantes chez
+les prestataires de services informatiques gérés, offrent un suivi détaillé des opérations IT
+(tickets, actifs, interventions, facturation du temps client) mais se concentrent structurellement
+sur la gestion des services rendus au client final, pas sur la charge interne des collaborateurs qui
+les exécutent. Le temps y est généralement mesuré pour être facturé, non pour être analysé comme un
+indicateur de bien-être ou de risque de surcharge de l'équipe elle-même.
+
+\subsection{Synthèse comparative}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|p{3.6cm}|c|c|c|c|}
+\hline
+\textbf{Approche} & \textbf{Multi-source} & \textbf{Automatique} & \textbf{IA intégrée} &
+\textbf{Aide à la décision} \\ \hline
+Feuilles de temps & Non & Non & Non & Non \\ \hline
+Suivi générique d'activité & Non & Oui & Non & Non \\ \hline
+Rapports natifs (Jira/GitLab/Outlook) & Non & Oui & Non & Partiel \\ \hline
+Plateformes RMM / PSA & Partiel & Oui & Non & Partiel \\ \hline
+\textbf{Solution proposée} & \textbf{Oui} & \textbf{Oui} & \textbf{Oui} & \textbf{Oui} \\ \hline
+\end{tabular}
+\caption{Comparaison de la solution proposée avec les approches existantes}
+\label{tab:comparaison-existant}
+\end{table}
+
+\par Le tableau~\ref{tab:comparaison-existant} synthétise cette comparaison selon quatre critères
+directement issus des objectifs du projet définis au chapitre précédent : la capacité à agréger
+plusieurs sources hétérogènes, le caractère automatique (sans saisie manuelle) de la collecte,
+l'intégration d'une brique d'intelligence artificielle, et l'orientation vers l'aide à la décision
+managériale plutôt que le seul reporting. Cette analyse met en évidence un espace laissé vacant par
+les solutions existantes : aucune n'agrège plusieurs sources hétérogènes en un indicateur de charge
+unique, prédictif, et directement
+exploitable par un manager sans expertise technique en science des données. C'est précisément cet
+espace que ce projet vient occuper, en combinant trois éléments rarement réunis dans une même
+solution : une collecte automatique multi-source, un socle d'indicateurs déterministes et
+auditables, et une couche d'intelligence artificielle (prédiction de charge et assistant
+conversationnel) construite explicitement au-dessus de ce socle plutôt qu'en remplacement de celui-ci.
+
+\section{Positionnement du projet}
+\par Le positionnement retenu pour ce projet découle directement du constat établi dans la synthèse
+comparative précédente. Trois partis pris de conception, développés en détail dans les chapitres
+suivants, en résultent directement :
+\begin{itemize}
+\item[$\bullet$] les \textbf{indicateurs déterministes prévalent sur la génération} : le taux
+d'activité, le taux de dispersion ou la détection d'une alerte de surcharge sont toujours calculés
+par une règle explicite et reproductible, jamais devinés par un modèle génératif. L'intelligence
+artificielle (Random Forest pour la prédiction, le LLM pour la restitution en langage naturel) intervient
+uniquement en aval de ce calcul déterministe, jamais en remplacement ;
+\item[$\bullet$] la \textbf{confidentialité prime sur la commodité d'un service cloud} : le choix
+d'exécuter le modèle de langage localement via Ollama, plutôt que d'appeler une API d'IA générative
+externe, découle directement de la nature sensible des données traitées (charge de travail
+individuelle de 200 collaborateurs) ;
+\item[$\bullet$] l'\textbf{aide à la décision prévaut sur le reporting exhaustif} : à volume de
+données égal, l'interface privilégie systématiquement une lecture synthétique (score, statut,
+alerte) complétée d'un accès au détail à la demande, plutôt qu'une table brute exhaustive comme le
+proposeraient nativement Jira, GitLab ou Outlook.
+\end{itemize}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+\par Ce chapitre a défini les concepts techniques mobilisés dans ce rapport, dressé un état de
+l'art comparatif des approches existantes pour le pilotage de la charge, et explicité les trois
+partis pris de conception qui découlent de ce positionnement. Le chapitre suivant détaille l'analyse
+des besoins fonctionnels et non fonctionnels, ainsi que l'architecture technique retenue pour la
+plateforme.

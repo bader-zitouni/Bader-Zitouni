@@ -1,0 +1,109 @@
+INFO:     Started server process [11284]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:63417 - "GET /health HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:63419 - "GET /health HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:63419 - "GET /health/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49612 - "OPTIONS /auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53231 - "OPTIONS /auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49612 - "GET /auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49612 - "GET /auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49612 - "GET /traces/sync-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53231 - "GET /calendar/members HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49612 - "GET /traces/sync-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53231 - "GET /calendar/members HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53231 - "GET /calendar/?member=badreddine.zitouni&month=2026-09 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64605 - "GET /calendar/?member=badreddine.zitouni&month=2026-08 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62270 - "GET /traces/sync-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60509 - "GET /traces/sync-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60509 - "OPTIONS /ai/daily-report/predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52281 - "OPTIONS /ai/daily-report/predict HTTP/1.1" 200 OK
+C:\Users\Moi\pfe-assistant-charge\backend\.venv_run\lib\site-packages\sklearn\base.py:376: InconsistentVersionWarning: Trying to unpickle estimator LabelEncoder from version 1.6.1 when using version 1.5.2. This might lead to breaking code or invalid results. Use at your own risk. For more info please refer to:
+https://scikit-learn.org/stable/model_persistence.html#security-maintainability-limitations
+  warnings.warn(
+INFO:     127.0.0.1:60509 - "POST /ai/daily-report/predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58063 - "POST /ai/daily-report/predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57091 - "POST /ai/daily-report/predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52281 - "POST /ai/daily-report/predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64730 - "POST /ai/daily-report/predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58662 - "POST /ai/daily-report/predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58790 - "POST /ai/daily-report/predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57894 - "GET /traces/sync-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55754 - "GET /ai/employee-calendar?employee=badreddine.zitouni&target_date=2026-08-18 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55754 - "GET /ai/employee-calendar?employee=badreddine.zitouni&target_date=2026-08-18 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61930 - "GET /ai/employee-calendar?employee=badreddine.zitouni&target_date=2026-08-18 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61930 - "GET /ai/employee-calendar?employee=badreddine.zitouni&target_date=2026-08-18 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64727 - "POST /ai/daily-report/predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53256 - "POST /ai/daily-report/predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53256 - "GET /traces/sync-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64727 - "POST /ai/daily-report/predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53256 - "POST /ai/daily-report/predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53688 - "GET /ai/employee-calendar?employee=badreddine.zitouni&target_date=2026-08-18 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53688 - "GET /ai/employee-calendar?employee=badreddine.zitouni&target_date=2026-08-18 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62601 - "GET /traces/sync-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53201 - "GET /traces/sync-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50515 - "OPTIONS /auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50515 - "POST /auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50515 - "GET /traces/sync-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57124 - "GET /calendar/members HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50515 - "GET /traces/sync-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62178 - "GET /calendar/members HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62178 - "GET /calendar/?member=badreddine.zitouni&month=2026-09 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62178 - "GET /hr/team-dashboard?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62178 - "GET /hr/team-dashboard?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55567 - "GET /hr/alerts?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54963 - "GET /hr/alerts?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62178 - "GET /hr/heatmap?year=2025 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62178 - "GET /hr/heatmap?year=2025 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62178 - "GET /ai/csv-overview?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62178 - "GET /ai/csv-overview?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62178 - "OPTIONS /ai/employees HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50275 - "OPTIONS /tasks/manual/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64267 - "OPTIONS /ai/employees HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57265 - "OPTIONS /tasks/manual/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62178 - "GET /ai/employees HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50275 - "GET /tasks/manual/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62178 - "GET /ai/employees HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50275 - "GET /tasks/manual/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50852 - "OPTIONS /ai/csv-overview?month=2026-09 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56757 - "OPTIONS /ai/csv-overview?month=2026-09 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50852 - "GET /ai/csv-overview?month=2026-09 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50852 - "GET /ai/csv-overview?month=2026-09 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63583 - "GET /ai/employees HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63583 - "GET /ai/employees HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63583 - "GET /ai/employees HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63583 - "GET /ai/employees HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56039 - "OPTIONS /ai/csv-comparison?member=murphp15&month1=2026-08&month2=2026-09 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56039 - "GET /ai/csv-comparison?member=murphp15&month1=2026-08&month2=2026-09 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57423 - "GET /traces/sync-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53920 - "GET / HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53920 - "GET /favicon.ico HTTP/1.1" 404 Not Found
+Run time of job "_run_ingest_job (trigger: interval[0:10:00], next run at: 2026-09-13 16:23:48 UTC)" was missed by 0:06:44.741120
+Run time of job "_run_ingest_job (trigger: interval[0:10:00], next run at: 2026-09-13 21:03:48 UTC)" was missed by 0:01:31.927800
+INFO:     127.0.0.1:63764 - "OPTIONS /auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63764 - "POST /auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63764 - "GET /traces/sync-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63939 - "GET /calendar/members HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63764 - "GET /calendar/members HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53552 - "GET /traces/sync-status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53552 - "GET /calendar/?member=badreddine.zitouni&month=2026-09 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53552 - "GET /hr/team-dashboard?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63764 - "GET /hr/team-dashboard?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53552 - "GET /hr/team-dashboard?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53552 - "OPTIONS /ai/employees HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57556 - "OPTIONS /tasks/manual/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62145 - "OPTIONS /ai/employees HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63661 - "OPTIONS /tasks/manual/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63764 - "GET /hr/heatmap?year=2025 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62905 - "GET /hr/team-dashboard?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62585 - "GET /ai/employees HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53463 - "GET /tasks/manual/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62585 - "GET /tasks/manual/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62905 - "GET /ai/employees HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53463 - "GET /ai/csv-overview?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62905 - "GET /ai/csv-overview?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63661 - "GET /hr/heatmap?year=2025 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63661 - "GET /hr/team-dashboard?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62905 - "GET /hr/team-dashboard?month=2024-10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63154 - "GET /traces/sync-status HTTP/1.1" 200 OK

@@ -1,0 +1,95 @@
+\newcommand{\myIntroduction}{%
+    \thispagestyle{plain}%
+    \addcontentsline{toc}{chapter}{Introduction Générale}%
+    \begin{center}
+        {\fontsize{20}{24}\selectfont\textbf{\textsc{Introduction Générale}}}\\[0.8em]
+        \rule{0.6\textwidth}{0.5pt}
+    \end{center}
+    \vspace{2em}%
+}
+
+\myIntroduction
+
+\markboth{Introduction Générale}{Introduction Générale}
+
+\setlength{\emergencystretch}{3em}
+
+\par Dans les entreprises de services technologiques, la performance opérationnelle repose
+largement sur une gestion efficace de la charge des ressources : jours-homme, compétences
+mobilisées, disponibilité réelle des collaborateurs. Cette charge conditionne directement la
+capacité d'une organisation à honorer ses engagements de délai et de qualité, en particulier
+lorsque les systèmes livrés sont, comme c'est le cas dans le secteur financier, soumis à des
+exigences réglementaires strictes qui ne tolèrent que peu d'écart entre la charge planifiée et la
+charge réellement absorbée par les équipes. Ce pilotage repose aujourd'hui encore majoritairement
+sur des mécanismes déclaratifs — timesheets, reporting manuel — qui présentent plusieurs limites
+structurelles : un manque de fiabilité des données saisies a posteriori (le collaborateur le plus
+surchargé étant statistiquement celui qui a le moins de temps à consacrer à un reporting précis),
+une absence de vision en temps réel de l'activité, et une faible capacité d'anticipation des
+situations de surcharge ou de sous-activité, généralement constatées après coup plutôt
+qu'anticipées.
+
+\par Parallèlement, les collaborateurs utilisent quotidiennement des outils numériques —
+\textbf{Jira} pour la gestion des tâches, \textbf{GitLab} pour le développement, \textbf{Outlook}
+pour la planification des réunions — qui génèrent, sans effort déclaratif supplémentaire, des
+traces d'activité objectives : un commit, une réunion planifiée ou un changement de statut de
+ticket sont des sous-produits naturels du travail effectué, produits que le collaborateur soit ou
+non en situation de surcharge. Ces traces restent aujourd'hui dispersées entre trois outils
+indépendants, sans qu'aucune plateforme ne les croise pour en tirer un indicateur transversal de
+charge : répondre à une question managériale simple comme « quels collaborateurs sont les plus
+sollicités ce mois-ci ? » nécessite encore, en pratique, une extraction et un rapprochement
+manuels de données issues de systèmes distincts. L'exploitation intelligente de ces traces ouvre
+la voie à un pilotage automatisé et factuel de la charge, renforcé par l'usage de l'intelligence
+artificielle — non pas pour remplacer le jugement du manager, mais pour lui fournir en amont une
+matière factuelle et objective sur laquelle fonder sa décision.
+
+\par C'est dans ce contexte que ce projet de fin d'études a été mené au sein de \textbf{Vermeg},
+éditeur de logiciels pour le secteur financier. L'objectif est de concevoir et d'implémenter un
+prototype fonctionnel (\textbf{MVP}) capable de collecter automatiquement les traces numériques
+issues d'outils collaboratifs, de les transformer en indicateurs de charge objectifs, de fournir
+une visualisation claire de cette charge par ressource et par projet, et d'intégrer une première
+brique d'intelligence artificielle pour l'aide à la décision managériale. Ce périmètre, validé avec
+l'encadrant professionnel dès la phase de cadrage, a délibérément privilégié la profondeur
+fonctionnelle sur un socle restreint de trois sources plutôt que l'exhaustivité sur un plus grand
+nombre d'intégrations superficielles, un choix dont la justification est détaillée au premier
+chapitre.
+
+\par Ce rapport documente l'ensemble de la démarche suivie pour concevoir, développer et déployer
+cette plateforme, structurée en huit chapitres.
+
+\vspace{0.5em}
+
+\par \textbf{Le premier chapitre} présente le cadre général du projet : l'organisme d'accueil, le
+contexte et la problématique détaillés ci-dessus, les objectifs et le périmètre fonctionnel du MVP,
+ainsi que la méthodologie de travail adoptée.
+
+\par \textbf{Le deuxième chapitre} pose le cadre théorique du projet : il définit les concepts
+techniques mobilisés (intelligence artificielle, API REST, JWT, LLM et RAG, traces numériques) et
+dresse un état de l'art des approches existantes pour le pilotage de la charge de travail.
+
+\par \textbf{Le troisième chapitre} porte sur l'analyse des besoins et la conception de la
+solution : spécification fonctionnelle et non fonctionnelle, cas d'utilisation, diagramme de
+classes, architecture globale du système, et choix technologiques retenus.
+
+\par \textbf{Le quatrième chapitre} présente les fondations du backend : le contrôle d'accès et
+l'authentification, ainsi que la structuration des modèles de données et des services de
+l'application.
+
+\par \textbf{Le cinquième chapitre} détaille le cœur analytique de la plateforme : l'ingestion et la
+normalisation des données Jira, GitLab et Outlook, le calcul des indicateurs de charge, et le modèle
+de prédiction par apprentissage automatique.
+
+\par \textbf{Le sixième chapitre} présente les tableaux de bord destinés aux ressources humaines
+et le moteur de détection automatique d'alertes de charge.
+
+\par \textbf{Le septième chapitre} décrit l'assistant conversationnel \textbf{ARIA}, le calendrier
+intelligent d'activité, et l'interface utilisateur de la plateforme.
+
+\par \textbf{Le huitième chapitre} présente la stratégie de tests, la validation du modèle de
+Machine Learning, le déploiement de la plateforme, ainsi que ses limites actuelles.
+
+\vspace{0.5em}
+
+\par Une \textbf{conclusion générale} clôture ce rapport en dressant le bilan du projet et en
+proposant des perspectives d'évolution. Des \textbf{annexes} complètent enfin ce document avec le
+détail exhaustif des points d'accès de l'API, le schéma des fichiers de données, et un exemple de
+prompt système de l'assistant ARIA.

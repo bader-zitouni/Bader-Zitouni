@@ -1,0 +1,22 @@
+{
+  "person_id": "badr.zitouni",
+  "generated_at": "2026-04-29T14:41:39.349825Z",
+  "outlook_traces": [
+    {
+      "member_name": "Badr Zitouni",
+      "action_type": "Calendar Meeting",
+      "issue_id": "AQMkADAwAT",
+      "issue_summary": "Validation cahier de charge",
+      "timestamp": "2026-04-23T20:00:00.0000000",
+      "details": "Meeting: Validation cahier de charge | Location: R\u00e9union Microsoft Teams"
+    },
+    {
+      "member_name": "Badr Zitouni",
+      "action_type": "Calendar Meeting",
+      "issue_id": "AQMkADAwAT",
+      "issue_summary": "Client Meeting Vermeg",
+      "timestamp": "2026-04-23T18:00:00.0000000",
+      "details": "Meeting: Client Meeting Vermeg | Location: R\u00e9union Microsoft Teams"
+    }
+  ]
+}
