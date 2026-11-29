@@ -1,0 +1,9 @@
+# Python virtual environment
+.venv/
+
+# Raw dataset (about 1.1 GB, over GitHub's 100 MB file limit)
+swm_trialA_1K.csv
+
+# Local machine settings
+.gradle/config.properties
+.idea/workspace.xml
