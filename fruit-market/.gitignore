@@ -1,0 +1,6 @@
+# Build output
+out/
+
+# Local IDE state and secrets
+.idea/workspace.xml
+.env
